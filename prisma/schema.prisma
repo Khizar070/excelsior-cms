@@ -1,0 +1,391 @@
+// Data model: docs/04-data-model.md. HolidayTaxis field shapes: docs/02-holidaytaxis-api.md and the OpenAPI spec.
+//
+// Time conventions (CLAUDE.md):
+// - Columns ending in `Utc` / `_utc`, plus createdAt, sentAt etc., are UTC system times.
+// - Journey travel times are UK local time exactly as HolidayTaxis sent them. `*Local` holds the raw
+//   string ("YYYY-MM-DDTHH:MM:SS"); `pickupAt` holds the same wall-clock value as a DATETIME for sorting.
+//   Never convert either to or from UTC.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// ───────────────────────── Enums ─────────────────────────
+
+enum BookingStatus {
+  PCON
+  ACON
+  PAMM
+  AAMM
+  PCAN
+  ACAN
+}
+
+enum BookingType {
+  Arrival
+  Departure
+  ReturnTransfer @map("Return transfer")
+  Tailormade
+}
+
+enum UnitType {
+  vehicle
+  passenger
+}
+
+enum AckStatus {
+  none
+  sent
+  failed
+}
+
+enum JourneyKind {
+  arrival
+  departure
+  tailormade
+}
+
+enum BookingEventType {
+  synced
+  status_ack
+  reconfirm
+  query
+  allocation
+  deallocation
+  note
+}
+
+enum NoteSource {
+  api
+  local
+}
+
+enum ContactMethod {
+  VOICE
+  SMS
+  VIBER
+  WHATSAPP
+}
+
+enum SyncRunStatus {
+  running
+  success
+  partial
+  failed
+}
+
+enum UserRole {
+  admin
+  operator
+}
+
+// ───────────────────────── Partners and bookings ─────────────────────────
+
+model Partner {
+  id       String    @id @default(cuid())
+  code     String    @unique @db.VarChar(50) // "holidaytaxis"
+  name     String    @db.VarChar(100)
+  enabled  Boolean   @default(true)
+  bookings Booking[]
+
+  @@map("partners")
+}
+
+model Booking {
+  id               String        @id @default(cuid())
+  partnerId        String        @map("partner_id")
+  partnerRef       String        @map("partner_ref") @db.VarChar(50) // general.ref, e.g. HTX-12345678
+  bookingReference String?       @map("booking_reference") @db.VarChar(50) // customer-facing, shared across legs
+  orderRef         String?       @map("order_ref") @db.VarChar(100)
+  status           BookingStatus
+  bookingType      BookingType   @map("booking_type")
+  vehicleName      String?       @map("vehicle_name") @db.VarChar(191)
+  unitType         UnitType?     @map("unit_type")
+  unitCount        Int?          @map("unit_count")
+  adults           Int           @default(0)
+  children         Int           @default(0)
+  infants          Int           @default(0)
+  language         String?       @db.Char(2)
+  leadTitle        String?       @map("lead_title") @db.VarChar(20)
+  leadFirst        String?       @map("lead_first") @db.VarChar(191)
+  leadLast         String?       @map("lead_last") @db.VarChar(191)
+  leadName         String?       @map("lead_name") @db.VarChar(191)
+  leadPhone        String?       @map("lead_phone") @db.VarChar(50) // as received; format varies
+
+  // Costs in minor units; divide by 10^decimalPlaces to display. Credits can be negative.
+  currency      String? @db.Char(3)
+  decimalPlaces Int     @default(2) @map("decimal_places")
+  costTransfer  Int     @default(0) @map("cost_transfer")
+  costExtras    Int     @default(0) @map("cost_extras")
+  costCredits   Int     @default(0) @map("cost_credits")
+
+  // UTC system dates from HolidayTaxis
+  dateBookedUtc    DateTime? @map("date_booked_utc")
+  dateModifiedUtc  DateTime? @map("date_modified_utc")
+  dateCancelledUtc DateTime? @map("date_cancelled_utc")
+  lastActionUtc    DateTime? @map("last_action_utc")
+
+  hasOpenQuery Boolean   @default(false) @map("has_open_query")
+  ackStatus    AckStatus @default(none) @map("ack_status")
+  rawJson      Json      @map("raw_json")
+  rawHash      String    @map("raw_hash") @db.Char(64) // sha256 of normalised raw_json
+  syncedAt     DateTime  @map("synced_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  partner     Partner          @relation(fields: [partnerId], references: [id])
+  journeys    Journey[]
+  versions    BookingVersion[]
+  events      BookingEvent[]
+  notes       Note[]
+  allocations Allocation[]
+
+  @@unique([partnerId, partnerRef])
+  @@index([status])
+  @@index([lastActionUtc])
+  @@index([bookingReference])
+  @@map("bookings")
+}
+
+// One row per leg. A Return transfer is one booking with an arrival and a departure journey.
+model Journey {
+  id        String      @id @default(cuid())
+  bookingId String      @map("booking_id")
+  kind      JourneyKind
+
+  // Local UK times as received. Arrival: pickup = arrivaldate (flight landing), flight = arrivaldate.
+  // Departure: pickup = pickupdate, flight = departuredate. Tailormade: pickup = transferdate.
+  pickupLocal     String?   @map("pickup_local") @db.VarChar(19)
+  pickupAt        DateTime? @map("pickup_at") // same wall-clock value as pickupLocal, NOT UTC
+  flightTimeLocal String?   @map("flight_time_local") @db.VarChar(19)
+
+  // Pickup point: gateway, accommodation (arrival/departure) or address (tailormade)
+  pickupGatewayType     String? @map("pickup_gateway_type") @db.VarChar(30)
+  pickupGatewayName     String? @map("pickup_gateway_name") @db.VarChar(191)
+  pickupGatewayCode     String? @map("pickup_gateway_code") @db.VarChar(20)
+  pickupAccomName       String? @map("pickup_accom_name") @db.VarChar(255)
+  pickupAccomAddress1   String? @map("pickup_accom_address1") @db.VarChar(255)
+  pickupAccomAddress2   String? @map("pickup_accom_address2") @db.VarChar(255)
+  pickupAccomAddress3   String? @map("pickup_accom_address3") @db.VarChar(255)
+  pickupAccomTelephone  String? @map("pickup_accom_telephone") @db.VarChar(50)
+  pickupAddressLine1    String? @map("pickup_address_line1") @db.VarChar(255)
+  pickupAddressLine2    String? @map("pickup_address_line2") @db.VarChar(255)
+  pickupAddressCity     String? @map("pickup_address_city") @db.VarChar(191)
+  pickupAddressPostcode String? @map("pickup_address_postcode") @db.VarChar(20)
+  pickupFlightNumber    String? @map("pickup_flight_number") @db.VarChar(20)
+  pickupShipName        String? @map("pickup_ship_name") @db.VarChar(191)
+  pickupCruiseLine      String? @map("pickup_cruise_line") @db.VarChar(191)
+  pickupTrainNumber     String? @map("pickup_train_number") @db.VarChar(50)
+  pickupBusNumber       String? @map("pickup_bus_number") @db.VarChar(50)
+
+  // Dropoff point
+  dropoffGatewayType     String? @map("dropoff_gateway_type") @db.VarChar(30)
+  dropoffGatewayName     String? @map("dropoff_gateway_name") @db.VarChar(191)
+  dropoffGatewayCode     String? @map("dropoff_gateway_code") @db.VarChar(20)
+  dropoffAccomName       String? @map("dropoff_accom_name") @db.VarChar(255)
+  dropoffAccomAddress1   String? @map("dropoff_accom_address1") @db.VarChar(255)
+  dropoffAccomAddress2   String? @map("dropoff_accom_address2") @db.VarChar(255)
+  dropoffAccomAddress3   String? @map("dropoff_accom_address3") @db.VarChar(255)
+  dropoffAccomTelephone  String? @map("dropoff_accom_telephone") @db.VarChar(50)
+  dropoffAddressLine1    String? @map("dropoff_address_line1") @db.VarChar(255)
+  dropoffAddressLine2    String? @map("dropoff_address_line2") @db.VarChar(255)
+  dropoffAddressCity     String? @map("dropoff_address_city") @db.VarChar(191)
+  dropoffAddressPostcode String? @map("dropoff_address_postcode") @db.VarChar(20)
+  dropoffFlightNumber    String? @map("dropoff_flight_number") @db.VarChar(20)
+  dropoffShipName        String? @map("dropoff_ship_name") @db.VarChar(191)
+  dropoffCruiseLine      String? @map("dropoff_cruise_line") @db.VarChar(191)
+  dropoffTrainNumber     String? @map("dropoff_train_number") @db.VarChar(50)
+  dropoffBusNumber       String? @map("dropoff_bus_number") @db.VarChar(50)
+
+  // flightorigingateway (arrival pickup) and flightdestinationgateway (dropoff)
+  originGatewayType      String? @map("origin_gateway_type") @db.VarChar(30)
+  originGatewayName      String? @map("origin_gateway_name") @db.VarChar(191)
+  originGatewayCode      String? @map("origin_gateway_code") @db.VarChar(20)
+  destinationGatewayType String? @map("destination_gateway_type") @db.VarChar(30)
+  destinationGatewayName String? @map("destination_gateway_name") @db.VarChar(191)
+  destinationGatewayCode String? @map("destination_gateway_code") @db.VarChar(20)
+
+  // pickup.newpickupaddress
+  newPickupLocation String? @map("new_pickup_location") @db.VarChar(255)
+  newPickupAddress1 String? @map("new_pickup_address1") @db.VarChar(255)
+  newPickupAddress2 String? @map("new_pickup_address2") @db.VarChar(255)
+  newPickupAddress3 String? @map("new_pickup_address3") @db.VarChar(255)
+
+  // Tailormade only
+  countryCode    String? @map("country_code") @db.Char(2)
+  additionalInfo String? @map("additional_info") @db.Text
+
+  optionalExtrasJson Json? @map("optional_extras_json") // [{ extra, quantity }] or null
+
+  booking     Booking      @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  allocations Allocation[]
+
+  @@unique([bookingId, kind])
+  @@index([pickupAt])
+  @@map("journeys")
+}
+
+// Snapshot of the previous raw booking, written when raw_hash changes. Used for amendment diffs.
+model BookingVersion {
+  id         String   @id @default(cuid())
+  bookingId  String   @map("booking_id")
+  rawJson    Json     @map("raw_json")
+  rawHash    String   @map("raw_hash") @db.Char(64)
+  capturedAt DateTime @default(now()) @map("captured_at")
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId, capturedAt])
+  @@map("booking_versions")
+}
+
+model BookingEvent {
+  id        String           @id @default(cuid())
+  bookingId String           @map("booking_id")
+  type      BookingEventType
+  payload   Json?
+  result    Json?
+  userId    String?          @map("user_id")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([bookingId, createdAt])
+  @@map("booking_events")
+}
+
+model Note {
+  id          String     @id @default(cuid())
+  bookingId   String     @map("booking_id")
+  noteDateUtc DateTime   @map("note_date_utc")
+  author      String?    @db.VarChar(191)
+  text        String     @db.Text
+  source      NoteSource
+  createdAt   DateTime   @default(now()) @map("created_at")
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+
+  @@index([bookingId, noteDateUtc])
+  @@map("notes")
+}
+
+// ───────────────────────── Dispatch ─────────────────────────
+
+model Driver {
+  id               String        @id @default(cuid())
+  name             String        @db.VarChar(191)
+  phoneE164        String        @map("phone_e164") @db.VarChar(16) // ^\+[1-9]\d{1,14}$
+  preferredContact ContactMethod @map("preferred_contact")
+  contactMethods   Json?         @map("contact_methods") // ContactMethod[]
+  licenseNumber    String?       @map("license_number") @db.VarChar(50)
+  active           Boolean       @default(true)
+  createdAt        DateTime      @default(now()) @map("created_at")
+  updatedAt        DateTime      @updatedAt @map("updated_at")
+
+  allocations Allocation[]
+
+  @@map("drivers")
+}
+
+model Vehicle {
+  id           String   @id @default(cuid())
+  make         String?  @db.VarChar(100) // sent to HolidayTaxis as vehicle.brand
+  model        String?  @db.VarChar(100)
+  colour       String?  @db.VarChar(50) // English, sent as vehicle.color
+  registration String   @unique @db.VarChar(20)
+  description  String?  @db.VarChar(255) // English
+  seats        Int?
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  allocations Allocation[]
+
+  @@map("vehicles")
+}
+
+model Allocation {
+  id                String    @id @default(cuid())
+  bookingId         String    @map("booking_id")
+  journeyId         String?   @map("journey_id")
+  vehicleIdentifier String    @map("vehicle_identifier") @db.VarChar(40) // [A-Za-z0-9._~-], unique per booking
+  driverId          String?   @map("driver_id")
+  vehicleId         String?   @map("vehicle_id")
+  sentAt            DateTime? @map("sent_at")
+  httpStatus        Int?      @map("http_status")
+  responseJson      Json?     @map("response_json")
+  deallocatedAt     DateTime? @map("deallocated_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+
+  booking Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  journey Journey? @relation(fields: [journeyId], references: [id], onDelete: SetNull)
+  driver  Driver?  @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  vehicle Vehicle? @relation(fields: [vehicleId], references: [id], onDelete: SetNull)
+
+  @@index([bookingId, vehicleIdentifier])
+  @@map("allocations")
+}
+
+// ───────────────────────── Audit ─────────────────────────
+
+model SyncRun {
+  id              String        @id @default(cuid())
+  startedAt       DateTime      @default(now()) @map("started_at")
+  finishedAt      DateTime?     @map("finished_at")
+  windowFrom      DateTime      @map("window_from")
+  windowTo        DateTime      @map("window_to")
+  pages           Int           @default(0)
+  bookingsSeen    Int           @default(0) @map("bookings_seen")
+  bookingsChanged Int           @default(0) @map("bookings_changed")
+  errorsJson      Json?         @map("errors_json")
+  warningsJson    Json?         @map("warnings_json")
+  status          SyncRunStatus @default(running)
+
+  @@index([startedAt])
+  @@map("sync_runs")
+}
+
+// No API key and no personal data here: method, path (booking refs only), status and timing.
+model ApiCall {
+  id            String   @id @default(cuid())
+  method        String   @db.VarChar(10)
+  path          String   @db.VarChar(255)
+  httpStatus    Int?     @map("http_status")
+  durationMs    Int      @map("duration_ms")
+  errorCategory String?  @map("error_category") @db.VarChar(50)
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  @@index([createdAt])
+  @@map("api_calls")
+}
+
+// ───────────────────────── Users and settings ─────────────────────────
+
+model User {
+  id           String   @id @default(cuid())
+  name         String   @db.VarChar(191)
+  email        String   @unique @db.VarChar(191)
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  role         UserRole @default(operator)
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  events BookingEvent[]
+
+  @@map("users")
+}
+
+// Key/value store: last_successful_sync_at, environment, sync lock, etc.
+model Setting {
+  key       String   @id @db.VarChar(100)
+  value     String   @db.Text
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("settings")
+}

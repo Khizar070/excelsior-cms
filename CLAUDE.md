@@ -10,7 +10,8 @@ Next.js, TypeScript, Tailwind CSS, shadcn/ui, lucide-react, next-themes, Prisma 
 - `npm run mock` start the Prism mock of HolidayTaxis
 - `npm run gen:api` regenerate `src/connectors/holidaytaxis/schema.d.ts` from `docs/openapi/holidaytaxis-2026-A.yaml`
 - `npx prisma migrate dev` apply schema changes locally
-- `npm test` run tests
+- `npm test` run tests (Vitest)
+- `npm run lint` / `npm run typecheck` / `npm run build` lint, type-check, production build
 (Keep this list in sync with package.json.)
 
 ## Rules

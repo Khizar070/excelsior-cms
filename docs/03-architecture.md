@@ -100,3 +100,12 @@ SENTRY_DSN=
 DATA_RETENTION_MONTHS=12
 TZ_DISPLAY=Europe/London
 ```
+
+## Setup notes (6 Dec 2026)
+
+- Versions at setup: Next.js 16.5, React 19.3, Tailwind 4.3, shadcn/ui (Radix base, Nova preset), Prisma 7.10, Zod 4, Auth.js v5 beta.
+- Prisma 7: `DATABASE_URL` is read by `prisma.config.ts` (CLI) and by `src/lib/db.ts` (runtime). The client is generated into `src/generated/prisma` (git-ignored, regenerated on `npm install`) and connects through `@prisma/adapter-mariadb`, which works with MySQL 8.
+- `src/components/` holds shared UI (`ui/` is shadcn). Like `modules/` and `connectors/`, it must not import from `app/`; ESLint enforces this.
+- HolidayTaxis client (`connectors/holidaytaxis/client.ts`): sets `API_KEY`, `VERSION`, `Accept` (and `Content-Type` on PUT/POST) in one middleware. Its types strip the spec's header parameters from every operation, so callers only pass path/query/body. Requests are throttled to ~4/s; GETs retry on 429/5xx with backoff (honouring `Retry-After`); writes are never retried automatically.
+- `HTX_USE_MOCK=true` points the client at the Prism mock on `http://127.0.0.1:4010` (`npm run mock`).
+- The spec's own example dates have no timezone and fail strict `date-time` validation (Prism reports this). Parse them as naive `YYYY-MM-DDTHH:MM[:SS]` strings, never with a strict ISO/RFC 3339 validator.

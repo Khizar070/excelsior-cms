@@ -13,3 +13,18 @@
 - **api_calls**: id, method, path, http_status, duration_ms, error_category, created_at (no API key, no personal data in logs).
 - **users**: id, name, email, password_hash, role.
 - **settings**: key, value (last_successful_sync_at, environment, etc).
+
+## Implementation notes (first migration, 6 Dec 2026)
+
+Schema: `prisma/schema.prisma`, migration `prisma/migrations/*_init`.
+
+- Prisma models are singular PascalCase with camelCase fields; tables and columns are mapped to the snake_case names above.
+- Primary keys are `cuid()` strings so ids can be exposed later under `/api/v1/` without being guessable.
+- Enums: booking status (PCON..ACAN), booking type (`Return transfer` stored as is), unit type, ack status, journey kind, event type, note source, contact method, sync run status, user role.
+- Journeys: one row per leg, unique on (booking, kind), so a Return transfer has an arrival and a departure row. Pickup and dropoff each have gateway, accommodation (name, address1-3, telephone), tailormade address (line1, line2, city, postcode) and flight/ship/cruise line/train/bus columns, because the spec allows these on both sides. `origin_gateway_*` = `flightorigingateway`, `destination_gateway_*` = `flightdestinationgateway`. `new_pickup_*` = `newpickupaddress` (location, address1-3). Tailormade `countrycode` and `additionalinfo` live on the journey.
+- Time mapping: arrival pickup = `arrivaldate` (also the flight time), departure pickup = `pickupdate` and flight = `departuredate`, tailormade pickup = `transferdate`. `pickup_at` stores the local wall-clock time in a DATETIME for sorting; it is not UTC.
+- Money columns are integers in minor units; `cost_extras` = `costs.optionalextras`.
+- Deleting a booking cascades to journeys, versions, events, notes and allocations (for retention purges). Deleting a driver or vehicle sets allocations' link to null; prefer deactivating (`active = false`).
+- `drivers.contact_methods` is JSON (MySQL has no scalar lists). `vehicles.registration` is unique.
+- Added `created_at`/`updated_at` on bookings, drivers, vehicles and users, and `raw_hash` on booking_versions.
+- The sync lock will use a `settings` row (see 05-sync-and-jobs.md).
