@@ -95,6 +95,11 @@ SMTP_PASS=
 ALERT_EMAIL_FROM=noreply@excelsiorcarslondon.co.uk
 ALERT_EMAIL_TO=info@excelsiorcarslondon.co.uk
 
+# First admin (used once by npm run db:seed-admin, then removed)
+ADMIN_EMAIL=
+ADMIN_PASSWORD=
+ADMIN_NAME=
+
 # Monitoring and data
 SENTRY_DSN=
 DATA_RETENTION_MONTHS=12
@@ -109,3 +114,13 @@ TZ_DISPLAY=Europe/London
 - HolidayTaxis client (`connectors/holidaytaxis/client.ts`): sets `API_KEY`, `VERSION`, `Accept` (and `Content-Type` on PUT/POST) in one middleware. Its types strip the spec's header parameters from every operation, so callers only pass path/query/body. Requests are throttled to ~4/s; GETs retry on 429/5xx with backoff (honouring `Retry-After`); writes are never retried automatically.
 - `HTX_USE_MOCK=true` points the client at the Prism mock on `http://127.0.0.1:4010` (`npm run mock`).
 - The spec's own example dates have no timezone and fail strict `date-time` validation (Prism reports this). Parse them as naive `YYYY-MM-DDTHH:MM[:SS]` strings, never with a strict ISO/RFC 3339 validator.
+
+## Auth and app shell (task 03, 6 Dec 2026)
+
+- `src/auth.config.ts`: edge-safe Auth.js config (JWT session, callbacks) shared by the proxy. `src/auth.ts`: full config with the Credentials provider. `src/app/api/auth/[...nextauth]/route.ts` exposes the handlers.
+- `src/lib/auth/`: `password.ts` (argon2id), `throttle.ts` (login_attempts), `two-factor.ts` (TOTP + recovery codes), `secret-box.ts` (AES-GCM for the TOTP secret), `authorize.ts` (login flow), `session.ts` (`getCurrentUser` / `requireUser`, which re-check the DB; call `requireUser()` in every page and server action, not just rely on the proxy).
+- `src/proxy.ts`: deny-by-default route protection (Next 16 renamed middleware to proxy).
+- `src/lib/mail.ts`: Nodemailer alerts; `sendAlert` never throws and skips when SMTP is unset.
+- App shell: route group `src/app/(app)/` with `layout.tsx` (sidebar, top bar, bottom tabs), `loading.tsx`, `error.tsx`. Shell components live in `src/components/shell/`, including their server actions (`actions.ts`: Sync now, sign out) because `components/` may not import from `app/`. Data that needs the session or DB (pending badge, sync chip, account menu) renders in `slots.tsx` behind `<Suspense>` so the static frame prerenders (Cache Components).
+- The sidebar/Sheet breakpoint is `lg` (1024 px): `use-mobile.ts` and `components/ui/sidebar.tsx` were changed from shadcn's default `md`.
+- `npm run typecheck` runs `next typegen` first so route types (`LayoutProps`, `PageProps`) exist without a build.

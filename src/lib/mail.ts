@@ -1,0 +1,53 @@
+import nodemailer from "nodemailer";
+
+// Outgoing alert emails over SMTP (Hostinger mailbox). Configured only through env vars.
+// When SMTP_HOST is not set: skip quietly in development, warn in production.
+
+export function isMailConfigured() {
+  return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+}
+
+let transport: nodemailer.Transporter | undefined;
+
+function getTransport() {
+  if (!transport) {
+    const port = Number(process.env.SMTP_PORT || 465);
+    transport = nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port,
+      secure: port === 465,
+      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 15_000,
+    });
+  }
+  return transport;
+}
+
+export interface AlertMail {
+  subject: string;
+  text: string;
+}
+
+/** Send an alert to ALERT_EMAIL_TO. Returns false when skipped. Never throws. */
+export async function sendAlert(mail: AlertMail): Promise<boolean> {
+  if (!isMailConfigured()) {
+    if (process.env.NODE_ENV === "production") console.warn("[mail] SMTP is not configured; alert not sent");
+    return false;
+  }
+  const to = process.env.ALERT_EMAIL_TO;
+  const from = process.env.ALERT_EMAIL_FROM || process.env.SMTP_USER;
+  if (!to || !from) {
+    console.warn("[mail] ALERT_EMAIL_TO / ALERT_EMAIL_FROM not set; alert not sent");
+    return false;
+  }
+  try {
+    await getTransport().sendMail({ from, to, subject: `[Excelsior CMS] ${mail.subject}`, text: mail.text });
+    return true;
+  } catch (err) {
+    // No message details in logs (they can contain addresses).
+    console.error("[mail] alert failed:", err instanceof Error ? err.name : "unknown error");
+    return false;
+  }
+}

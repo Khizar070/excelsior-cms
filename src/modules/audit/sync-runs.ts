@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { db } from "@/lib/db";
 import type { SyncRunStatus } from "@/generated/prisma/client";
 
@@ -36,3 +37,27 @@ export async function finishSyncRun(id: string, r: SyncRunResult) {
     },
   });
 }
+
+export interface SyncHealth {
+  /** finished_at of the latest successful run (UTC), or null if none yet */
+  lastSuccessAt: Date | null;
+  lastStatus: "running" | "success" | "partial" | "failed" | null;
+  lastRunAt: Date | null;
+}
+
+/** Latest run and latest successful run, for the top bar chip. Deduplicated per request. */
+export const getSyncHealth = cache(async (): Promise<SyncHealth> => {
+  const [last, lastSuccess] = await Promise.all([
+    db.syncRun.findFirst({ orderBy: { startedAt: "desc" }, select: { status: true, startedAt: true, finishedAt: true } }),
+    db.syncRun.findFirst({
+      where: { status: "success" },
+      orderBy: { startedAt: "desc" },
+      select: { finishedAt: true, startedAt: true },
+    }),
+  ]);
+  return {
+    lastSuccessAt: lastSuccess ? (lastSuccess.finishedAt ?? lastSuccess.startedAt) : null,
+    lastStatus: last?.status ?? null,
+    lastRunAt: last ? (last.finishedAt ?? last.startedAt) : null,
+  };
+});

@@ -29,3 +29,9 @@ Schema: `prisma/schema.prisma`, migration `prisma/migrations/*_init`.
 - Added `created_at`/`updated_at` on bookings, drivers, vehicles and users, and `raw_hash` on booking_versions.
 - `booking_versions` holds every distinct payload (first sighting and each change); the two latest give the amendment diff.
 - The sync lock will use a `settings` row (see 05-sync-and-jobs.md).
+
+## Auth tables (migration `20261205211613_auth`, 6 Dec 2026)
+
+- **users** gained: `active`, `session_version` (incremented to sign out all sessions), `totp_secret_enc` (AES-GCM, see 06-security.md), `totp_enabled_at`, `totp_last_step` (replay protection), `last_login_at`.
+- **recovery_codes**: id, user_id (cascade delete), code_hash (sha256), used_at, created_at. Unique on (user_id, code_hash).
+- **login_attempts**: id, key_hash (sha256 of `email:…` or `ip:…`), success, created_at. Indexed on (key_hash, created_at). Purged after 24 h.

@@ -369,17 +369,56 @@ model ApiCall {
 // ───────────────────────── Users and settings ─────────────────────────
 
 model User {
-  id           String   @id @default(cuid())
-  name         String   @db.VarChar(191)
-  email        String   @unique @db.VarChar(191)
-  passwordHash String   @map("password_hash") @db.VarChar(255)
-  role         UserRole @default(operator)
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
+  id             String   @id @default(cuid())
+  name           String   @db.VarChar(191)
+  email          String   @unique @db.VarChar(191) // stored lower-case
+  passwordHash   String   @map("password_hash") @db.VarChar(255) // argon2id
+  role           UserRole @default(operator)
+  active         Boolean  @default(true)
+  /// Bumped to end every existing session (password change, account disabled).
+  sessionVersion Int      @default(0) @map("session_version")
 
-  events BookingEvent[]
+  // TOTP 2FA. The secret is AES-256-GCM encrypted with a key derived from AUTH_SECRET.
+  totpSecretEnc String?   @map("totp_secret_enc") @db.Text
+  totpEnabledAt DateTime? @map("totp_enabled_at")
+  /// Last accepted 30-second time step, so a code cannot be replayed.
+  totpLastStep  Int?      @map("totp_last_step")
+
+  lastLoginAt DateTime? @map("last_login_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  events        BookingEvent[]
+  recoveryCodes RecoveryCode[]
 
   @@map("users")
+}
+
+/// 2FA recovery codes, shown once. Only a sha256 hash is stored.
+model RecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String    @map("user_id")
+  codeHash  String    @map("code_hash") @db.Char(64)
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, codeHash])
+  @@map("recovery_codes")
+}
+
+/// Login attempts for rate limiting and lockout. Keys are sha256 of "email:<email>" or "ip:<ip>",
+/// so no email address or IP is stored. Rows older than a day are purged.
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  keyHash   String   @map("key_hash") @db.Char(64)
+  success   Boolean
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([keyHash, createdAt])
+  @@index([createdAt])
+  @@map("login_attempts")
 }
 
 // Key/value store: last_successful_sync_at, environment, sync lock, etc.

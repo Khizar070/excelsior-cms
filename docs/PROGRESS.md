@@ -2,6 +2,28 @@
 
 Task prompts live in `docs/prompts/`. Newest first.
 
+## Task 03: auth, app shell and security (6 Dec 2026), done
+
+**Built**
+- Auth.js credentials login for one admin: argon2id, minimum 12 characters, generic errors, lockout (5 failures per email or 20 per IP in 15 min), 8 h rolling JWT session re-checked against the DB on every page. `npm run db:seed-admin` creates or resets the admin from `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
+- TOTP 2FA at login once enabled (input-otp, 6 digits, auto-submit, replay protection) with hashed single-use recovery codes. The TOTP secret is encrypted at rest. Setup UI is for Settings (task 07); the server functions exist.
+- `src/proxy.ts`: every page and API route needs a session except `/login`, `/api/auth/*` and `/api/jobs/*`.
+- Security headers (CSP, HSTS, X-Frame-Options DENY, nosniff, Referrer-Policy, Permissions-Policy, X-Robots-Tag), `robots.txt` disallow all, `noindex` meta, `X-Powered-By` off.
+- Login alert email on every successful login (skipped quietly without SMTP).
+- App shell: collapsible sidebar (lg+) with logo block and pending badge (PCON + PAMM + PCAN from the DB) and a red dot on Sync log after a failed run; mobile top bar with Sheet menu, page title, pending badge, sync dot and theme toggle; bottom tabs (Dashboard, Pending, Day sheet, Bookings); desktop top bar with sync status chip (green / amber after 90 min / red after 3 h or failure, UK time in tooltip), Sync now, theme toggle, account menu. Loading skeleton, error state with retry, and empty-state placeholders for every nav route.
+- Login page per 08-screens.md, mobile first, with theme toggle.
+
+**Verified**
+- 57 unit tests pass (new: password, secret box, TOTP incl. replay, recovery codes, throttle keys, nav).
+- Against a production build on port 3123 with a throwaway admin (deleted afterwards): redirects to `/login?callbackUrl=…`, API 401 JSON, `/api/jobs/*` reachable without a session, all headers present, robots.txt. Browser (Edge headless): wrong password → generic message; correct password → 2FA step; wrong code rejected; correct TOTP and recovery codes sign in; a reused recovery code is rejected; log out (desktop menu and mobile sheet) clears the session; 6th attempt for one email is locked out. Login and shell checked at 360 px and 1440 px in light and dark: no horizontal scroll.
+- Type-check, lint and production build pass.
+
+**Not done / notes**
+- `public/logo.png` does not exist yet: the logo block shows a text wordmark until it is added (white logo, transparent background).
+- No login alert email was actually sent (SMTP not configured locally). Check once SMTP is set.
+- Sync now was clicked without the mock running and showed its error toast; run it against the mock when convenient.
+- Settings screens (2FA setup, password change) come in task 07.
+
 ## Task 02: HolidayTaxis connector, sync and demo data (6 Dec 2026), done
 
 **Built**
