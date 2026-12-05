@@ -230,7 +230,8 @@ model Journey {
   @@map("journeys")
 }
 
-// Snapshot of the previous raw booking, written when raw_hash changes. Used for amendment diffs.
+// Every distinct raw payload, written when a booking is first seen and whenever raw_hash changes.
+// The two latest rows give the amendment diff (src/modules/bookings/diff.ts).
 model BookingVersion {
   id         String   @id @default(cuid())
   bookingId  String   @map("booking_id")

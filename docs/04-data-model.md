@@ -27,4 +27,5 @@ Schema: `prisma/schema.prisma`, migration `prisma/migrations/*_init`.
 - Deleting a booking cascades to journeys, versions, events, notes and allocations (for retention purges). Deleting a driver or vehicle sets allocations' link to null; prefer deactivating (`active = false`).
 - `drivers.contact_methods` is JSON (MySQL has no scalar lists). `vehicles.registration` is unique.
 - Added `created_at`/`updated_at` on bookings, drivers, vehicles and users, and `raw_hash` on booking_versions.
+- `booking_versions` holds every distinct payload (first sighting and each change); the two latest give the amendment diff.
 - The sync lock will use a `settings` row (see 05-sync-and-jobs.md).

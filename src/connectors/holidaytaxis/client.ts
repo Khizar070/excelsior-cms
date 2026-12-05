@@ -4,10 +4,12 @@
 // - Every request sends API_KEY, VERSION: 2026-A and Accept: application/json (+ Content-Type on PUT/POST).
 // - Throttled to ~4 requests/second to stay under the 400 GET/min limit.
 // - GETs retry with backoff on 429 and 5xx. Writes are never retried automatically.
+// - Every HTTP attempt is recorded in `api_calls` (method, path, status, duration, error category).
 // - Never log the API key or response bodies (personal data). Log booking refs only.
 
 import Bottleneck from "bottleneck";
-import createClient from "openapi-fetch";
+import createClient, { defaultPathSerializer } from "openapi-fetch";
+import { logApiCall, type ApiCallRecord } from "@/modules/audit/api-calls";
 import type { paths } from "./schema";
 
 export const HTX_VERSION = "2026-A";
@@ -34,13 +36,19 @@ type WithoutHeaderParams<P> = {
 
 export type HtxPaths = WithoutHeaderParams<paths>;
 
-interface HtxConfig {
+export interface HtxConfig {
   baseUrl: string;
   apiKey: string;
+  /** Where each attempt is recorded. Defaults to the api_calls table. */
+  logCall?: (record: ApiCallRecord) => void | Promise<void>;
+}
+
+export function isMockMode() {
+  return process.env.HTX_USE_MOCK === "true";
 }
 
 function readConfig(): HtxConfig {
-  const useMock = process.env.HTX_USE_MOCK === "true";
+  const useMock = isMockMode();
   const baseUrl = useMock ? MOCK_BASE_URL : process.env.HTX_BASE_URL;
   const apiKey = process.env.HTX_API_KEY ?? (useMock ? "mock-key" : undefined);
   const version = process.env.HTX_VERSION ?? HTX_VERSION;
@@ -63,19 +71,74 @@ function retryDelayMs(res: Response, attempt: number): number {
   return BASE_BACKOFF_MS * 2 ** attempt + Math.floor(Math.random() * 250);
 }
 
-/** Rate-limited fetch with retries for idempotent GETs. */
-async function htxFetch(request: Request): Promise<Response> {
-  const isGet = request.method === "GET";
-  for (let attempt = 0; ; attempt++) {
-    const res = await limiter.schedule(() => fetch(request.clone()));
-    const retryable = res.status === 429 || res.status >= 500;
-    if (!isGet || !retryable || attempt >= MAX_GET_RETRIES) return res;
-    await sleep(retryDelayMs(res, attempt));
+/**
+ * Error category for the audit log: the first key of HolidayTaxis' `errors` object
+ * (unsupported, unauthorised, notfound, invalidstatus, ...), else a generic HTTP class.
+ */
+export async function errorCategory(res: Response): Promise<string | null> {
+  if (res.ok) return null;
+  try {
+    const body = (await res.clone().json()) as { errors?: Record<string, unknown> };
+    const key = body?.errors && Object.keys(body.errors)[0];
+    if (key) return key;
+  } catch {
+    // Not JSON
   }
+  if (res.status === 429) return "rate_limited";
+  return res.status >= 500 ? "server_error" : `http_${res.status}`;
+}
+
+/** Rate-limited fetch with retries for idempotent GETs. Logs every attempt. */
+function makeFetch(log: NonNullable<HtxConfig["logCall"]>) {
+  return async function htxFetch(request: Request): Promise<Response> {
+    const isGet = request.method === "GET";
+    const path = new URL(request.url).pathname;
+    for (let attempt = 0; ; attempt++) {
+      const started = performance.now();
+      let res: Response;
+      try {
+        res = await limiter.schedule(() => fetch(request.clone()));
+      } catch (err) {
+        await log({
+          method: request.method,
+          path,
+          httpStatus: null,
+          durationMs: performance.now() - started,
+          errorCategory: "network",
+        });
+        if (!isGet || attempt >= MAX_GET_RETRIES) throw err;
+        await sleep(BASE_BACKOFF_MS * 2 ** attempt);
+        continue;
+      }
+      await log({
+        method: request.method,
+        path,
+        httpStatus: res.status,
+        durationMs: performance.now() - started,
+        errorCategory: await errorCategory(res),
+      });
+      const retryable = res.status === 429 || res.status >= 500;
+      if (!isGet || !retryable || attempt >= MAX_GET_RETRIES) return res;
+      await sleep(retryDelayMs(res, attempt));
+    }
+  };
+}
+
+/**
+ * Path params as HolidayTaxis documents them: search dates keep literal colons
+ * (`/since/2026-01-01T00:00:00/...`). The default serializer would send `%3A`, which their
+ * server is not documented to accept. Refs and dates contain nothing else that needs encoding.
+ */
+export function htxPathSerializer(pathname: string, params: Record<string, unknown>): string {
+  return defaultPathSerializer(pathname, params).replace(/%3A/gi, ":");
 }
 
 export function createHtxClient(config: HtxConfig = readConfig()) {
-  const client = createClient<HtxPaths>({ baseUrl: config.baseUrl, fetch: htxFetch });
+  const client = createClient<HtxPaths>({
+    baseUrl: config.baseUrl,
+    pathSerializer: htxPathSerializer,
+    fetch: makeFetch(config.logCall ?? logApiCall),
+  });
 
   client.use({
     onRequest({ request }) {

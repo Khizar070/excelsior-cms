@@ -11,7 +11,8 @@
     "test": "vitest run",
     "mock": "prism mock -p 4010 docs/openapi/holidaytaxis-2026-A.yaml",
     "gen:api": "openapi-typescript docs/openapi/holidaytaxis-2026-A.yaml -o src/connectors/holidaytaxis/schema.d.ts",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "db:seed": "prisma db seed"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.12",
@@ -49,8 +50,10 @@
     "openapi-typescript": "^7.13.0",
     "prisma": "^7.10.1",
     "tailwindcss": "4.3.3",
+    "tsx": "^4.23.15",
     "typescript": "^5",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
   },
   "engines": {
     "node": ">=22"

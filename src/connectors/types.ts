@@ -17,16 +17,9 @@ export interface PartnerBookingSummary {
   lastActionAt: Date | null;
 }
 
-/**
- * Booking normalised for the bookings module. The field-by-field shape is defined with the mapper
- * (see docs/04-data-model.md); raw payload and hash are always kept for audit and amendment diffs.
- */
-export interface NormalizedBooking {
-  ref: string;
-  status: BookingStatus;
-  raw: unknown;
-  rawHash: string;
-}
+/** Booking normalised for the bookings module (fields, journeys, raw payload and its hash). */
+export type { NormalizedBooking, NormalizedJourney, NormalizedNote } from "@/modules/bookings/types";
+import type { NormalizedBooking } from "@/modules/bookings/types";
 
 export interface Allocation {
   driver: {
