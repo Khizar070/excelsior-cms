@@ -1,0 +1,63 @@
+# Security and data protection
+
+The portal holds personal data of HolidayTaxis customers (names, phone numbers, flights, hotels) and of our drivers. UK GDPR applies. A leak would also put the HolidayTaxis contract at risk. Treat every item below as a v1 requirement, not a later improvement.
+
+### Secrets
+- API keys, DB URL, SMTP password, sync secret and auth secret live only in environment variables (hPanel). Never in code, never in the repo, never in a chat or AI prompt.
+- `.env*` in `.gitignore` from the first commit. Commit only `.env.example` with empty values.
+- Turn on GitHub secret scanning and push protection. Repo is private.
+- Separate keys for staging and production. Never use production keys on a laptop.
+- If a key leaks: ask HolidayTaxis to revoke and reissue it the same day, rotate every other secret, check `api_calls` for unknown activity.
+- Claude Code: add a deny rule so the agent cannot read env files, e.g. in `.claude/settings.json`:
+  `{"permissions": {"deny": ["Read(./.env)", "Read(./.env.*)"]}}`. Do the same in Antigravity if it supports it, or keep `.env` outside the project folder during development.
+
+### Login and access
+- One admin account. Password hashed with argon2id (or bcrypt cost 12+). Minimum 12 characters.
+- TOTP two-factor authentication for the admin (authenticator app). Recovery codes shown once.
+- Login rate limit and lockout after repeated failures. Email alert to the admin on every new login.
+- Session cookie: HttpOnly, Secure, SameSite=Lax. Idle timeout 8 hours.
+- Middleware protects every page and API route. Deny by default; only `/login` and `/api/jobs/*` are public.
+- `/api/jobs/*` require a long random secret in a header, compared in constant time. No secret in query strings (they end up in logs).
+- 2FA on the GitHub account, the Hostinger account and the mailbox that sends alerts.
+
+### Application
+- HTTPS only (Hostinger SSL) with HSTS.
+- Security headers: Content-Security-Policy, X-Frame-Options DENY, X-Content-Type-Options nosniff, Referrer-Policy strict-origin-when-cross-origin, Permissions-Policy.
+- All database access through Prisma (parameterised). No raw SQL built from strings.
+- Validate every form and API input with Zod. Treat data from HolidayTaxis as untrusted too: render it as text, never as HTML (no `dangerouslySetInnerHTML`).
+- Server Actions or same-origin checks on all state-changing requests (CSRF).
+- `noindex, nofollow` on every page and a `robots.txt` that disallows all. The portal is not linked from the WordPress site.
+- `npm audit` before each release; Dependabot for weekly dependency updates; commit the lockfile.
+
+### Data minimisation and retention
+- Store only what the operation needs. Payment data never reaches us; do not add fields for it.
+- Logs (`api_calls`, Sentry, console) never contain the API key, passenger names, phone numbers or addresses. Log booking refs only. Scrub PII in Sentry (`sendDefaultPii: false` plus a beforeSend filter).
+- `raw_json` and `booking_versions` contain personal data and follow the same retention rule as bookings.
+- Retention: a nightly job anonymises passenger name, phone and address fields on bookings whose travel date is older than a set period (default 12 months, client to confirm with their accountant/legal adviser), and deletes old `booking_versions`.
+- Driver data: only what HolidayTaxis needs plus what dispatch needs. Delete or anonymise drivers who leave.
+
+### Database and backups
+- MySQL user for the app has rights on its own database only. Remote MySQL access stays off.
+- Daily backup kept off the server (Hostinger backups plus a weekly encrypted export to separate storage). Test a restore once before go-live.
+- Development uses mock or staging data only. Never copy the production database to a laptop.
+
+### Audit and monitoring
+- `booking_events` records every admin action (accept, reconfirm, query, allocate) with time and user.
+- Alerts to info@excelsiorcarslondon.co.uk: sync failure, no successful sync in 3 hours, repeated 401s from HolidayTaxis (possible key or IP problem), new admin login.
+
+### If something goes wrong
+1. Contain: disable the admin account or take the portal offline, rotate all secrets.
+2. Find out what was exposed using `api_calls`, `booking_events` and hosting logs.
+3. UK GDPR: a personal data breach that risks people's rights must be reported to the ICO within 72 hours of becoming aware of it. The client decides this with their adviser.
+4. Tell HolidayTaxis as the supplier agreement requires.
+5. Write down what happened and what changed.
+
+### Pre-go-live security checklist
+- [ ] No secrets in the repo history (`gitleaks detect`)
+- [ ] Admin 2FA on; GitHub, Hostinger and mailbox 2FA on
+- [ ] All routes require login except `/login` and secret-protected jobs
+- [ ] Security headers present (check with securityheaders.com)
+- [ ] Logs and Sentry show refs only, no personal data
+- [ ] Backup restore tested
+- [ ] Retention job runs on staging data
+- [ ] `robots.txt` and `noindex` in place

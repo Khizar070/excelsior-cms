@@ -1,0 +1,102 @@
+# Architecture and stack
+
+## Recommended stack
+
+Built as a modular monolith. One codebase, clear module boundaries, so the HolidayTaxis connector is one adapter among future ones (Mozio, Karhoo, Booking.com transfers, direct website bookings) and the background worker can move to its own process without code changes.
+
+| Layer | Choice | Why |
+|---|---|---|
+| Language | TypeScript, strict | One language front and back; types generated from the OpenAPI spec |
+| Web app | Next.js (App Router) | Portal UI and API routes in one project; AI coding tools handle it well |
+| UI | Tailwind CSS + shadcn/ui, TanStack Table | Fast, consistent admin screens with filtering and sorting |
+| Database | MySQL 8 now (Hostinger), via Prisma | Already available. Prisma keeps a later move to PostgreSQL to a config change |
+| API client | `openapi-typescript` + `openapi-fetch` | Types straight from `holidaytaxis-2026-A.yaml`, no hand-written field names |
+| Validation | Zod at the connector boundary | The API mixes `""` and null; validate and normalise on the way in |
+| Rate limiting | `bottleneck` (or a small token bucket) | Stay under 400 GET/min with retry and backoff on 429 |
+| Auth | Auth.js (credentials) with roles admin / operator | Simple, self-hosted |
+| Jobs v1 | Cron hits `POST /api/jobs/sync` with a secret header; a DB lock row prevents overlapping runs | Works on shared hosting |
+| Jobs later | BullMQ + Redis worker process | When volume, other partners or live tracking arrive |
+| Email alerts | SMTP (Hostinger mailbox) via Nodemailer | Sync failures and pending-queue reminders |
+| Errors | Sentry free tier | Visibility into production errors |
+| Hosting | See below | |
+
+### Hosting decision
+
+| | Hostinger Node.js web hosting | Hostinger VPS (recommended) |
+|---|---|---|
+| Fixed outbound IP for HolidayTaxis whitelist | Shared IP, may change | Dedicated IP |
+| Background worker | Cron only | Cron, PM2 or Docker worker |
+| Redis / queues | No | Yes |
+| Live tracking later | Not practical | Fine |
+| Effort | Lowest | Slightly more setup |
+
+If HolidayTaxis confirms IP whitelisting, the VPS stops being optional. Code is the same either way.
+
+### Folder layout (single Next.js app, monorepo-ready)
+
+```
+src/
+  app/                     Next.js routes (portal pages, /api/jobs/*, /api/v1/*)
+  modules/
+    bookings/              partner-agnostic booking domain (types, services, repo)
+    dispatch/              drivers, vehicles, allocations
+    audit/                 sync runs, api log, history
+  connectors/
+    types.ts               PartnerConnector interface
+    holidaytaxis/
+      client.ts            openapi-fetch client, headers, rate limiter, retries
+      schema.d.ts          generated from docs/openapi/holidaytaxis-2026-A.yaml
+      mapper.ts            HTX payload -> internal Booking/Journey
+      sync.ts              last-action sync, initial load
+      actions.ts           acknowledge, reconfirm, query, allocate, deallocate
+  lib/                     db (prisma), auth, mail, time helpers
+prisma/schema.prisma
+docs/openapi/*.yaml
+```
+
+Rules that keep a later move to a monorepo (web + driver app) cheap: nothing in `modules/` or `connectors/` imports from `app/`; all config comes from env vars; API routes used by a future app live under `/api/v1/`.
+
+```ts
+// connectors/types.ts
+export interface PartnerConnector {
+  code: string;                                     // "holidaytaxis"
+  fetchChangedSince(since: Date): AsyncIterable<PartnerBookingSummary>;
+  fetchBooking(ref: string): Promise<NormalizedBooking>;
+  acknowledge(ref: string, status: PendingStatus): Promise<ActionResult>;
+  sendAllocation(ref: string, vehicleId: string, a: Allocation): Promise<ActionResult>;
+  removeAllocation(ref: string, vehicleId?: string): Promise<ActionResult>;
+}
+```
+
+## Environment variables
+
+Commit this as `.env.example` with empty values. Real values only in hPanel (production) or a local `.env` (mock/staging).
+
+```
+# App
+APP_URL=https://cms.excelsiorcarslondon.co.uk
+AUTH_SECRET=                     # long random string
+JOB_SECRET=                      # long random string for /api/jobs/*
+DATABASE_URL=mysql://user:pass@localhost:3306/dbname
+
+# HolidayTaxis
+HTX_BASE_URL=https://suppliers.htxstaging.com   # production: https://suppliers.holidaytaxis.com
+HTX_API_KEY=
+HTX_VERSION=2026-A
+HTX_USE_MOCK=false               # true = point at the local Prism mock
+HTX_CONTRACT_START=              # YYYY-MM-DD, for the initial load
+SYNC_OVERLAP_HOURS=2
+
+# Email
+SMTP_HOST=
+SMTP_PORT=465
+SMTP_USER=
+SMTP_PASS=
+ALERT_EMAIL_FROM=noreply@excelsiorcarslondon.co.uk
+ALERT_EMAIL_TO=info@excelsiorcarslondon.co.uk
+
+# Monitoring and data
+SENTRY_DSN=
+DATA_RETENTION_MONTHS=12
+TZ_DISPLAY=Europe/London
+```

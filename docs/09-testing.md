@@ -1,0 +1,27 @@
+# Testing plan
+
+### Before staging access (mock)
+- Run the mock: `npx @stoplight/prism-cli mock docs/openapi/holidaytaxis-2026-A.yaml` and set `HTX_USE_MOCK=true`.
+- Unit tests for the mapper using the JSON examples in the spec as fixtures: Arrival, Departure, Return transfer (one ref, two journeys), Tailormade, empty-string dates, null orderref, negative credits, missing optionalextras.
+- Unit tests for: `booking_N` object to array, `more` paging, overlap window, amendment diff, status transition rules, E.164 validation, vehicleIdentifier format.
+- Run a full sync against the mock end to end and click through every screen.
+
+### On staging
+| Check | Expected |
+|---|---|
+| Wrong key / missing VERSION / Accept `*/*` | 401 / error handled, alert sent, no crash |
+| Initial load from contract start | Counts match, every booking type mapped |
+| Hourly sync twice in a row | Second run changes nothing (idempotent) |
+| Search timezone | Confirm whether dateFrom is UTC or local, set overlap accordingly |
+| PCON to ACON, PAMM to AAMM, PCAN to ACAN | 200, status updated, event logged |
+| Invalid transition (e.g. ACON to PCON) | invalidstatus shown to admin |
+| Reconfirm pickup and new address | Success, booking shows newpickupaddress |
+| Raise each query type once | Note appears, hasopenquery "Y" |
+| No-show before pickup time | Error shown, not retried |
+| Driver PUT, PUT again, DELETE, DELETE all | 200, record replaced, history kept |
+| Reserved refs TEST-111111 to TEST-999999 | Each documented response handled |
+| Burst of GETs | Stays under 400/min, 429 backs off |
+| Sync failure (stop mock/staging) | Alert email to info@ |
+
+### Production go-live
+- Switch env vars, run the initial load, compare with the HolidayTaxis supplier view if available, watch the first three hourly runs, run the security checklist in 06-security.md.
