@@ -2,6 +2,21 @@
 
 Task prompts live in `docs/prompts/`. Newest first.
 
+## Task 03 follow-up: shell check in dev (6 Dec 2026)
+
+Reported on `localhost:3000` at 1366 px, dark: sidebar missing, "Toggle Sidebar" screen-reader text visible over the title, "Skip to content" showing as a black box, 3 issues in the dev overlay.
+
+**Findings**
+- The 3 dev-overlay issues were hydration mismatches caused by a browser extension (it adds `bis_skin_checked`, `bis_register` and `__processed_…` attributes before React loads; the stack trace points into `chrome-extension://…`), not by app code.
+- The dev server's CSS contains `sr-only`, `lg:block`, `lg:hidden` and the sidebar utilities. In a clean browser (Edge headless, no extensions) the shell renders correctly; the reported layout could not be reproduced. The most likely cause is the same extension. If it happens again, test in a private window with extensions off.
+- The skip link combined `sr-only` with padding, so only `clip-path` kept its 32×16 px box hidden. Any extension or style that overrides `clip-path` shows exactly the reported black box.
+
+**Fixed**
+- Skip link now sits off-screen (translated up) and slides in on focus, with no dependence on `clip-path`.
+- `<body suppressHydrationWarning>` so extension-added attributes on `<body>` no longer raise hydration errors (it only affects attributes of that one element).
+
+**Verified** on the dev server after login, at 360, 1024 and 1366 px in light and dark: sidebar shown at 1024 and 1366 (256 px) and hidden at 360 with bottom tabs shown; no `sr-only` element takes up space; no horizontal scroll; no console errors besides the missing `/logo.png`. After a page load, Tab focuses "Skip to content", which appears top-left and jumps to `#main`. Lint, type-check and 57 tests pass.
+
 ## Task 03: auth, app shell and security (6 Dec 2026), done
 
 **Built**

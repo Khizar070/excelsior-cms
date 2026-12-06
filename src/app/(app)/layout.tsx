@@ -31,9 +31,10 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
 
   return (
     <SidebarProvider>
+      {/* Moved off-screen rather than sr-only + padding, so it cannot show as an empty box. */}
       <a
         href="#main"
-        className="sr-only z-50 rounded-md bg-background px-4 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+        className="fixed top-2 left-2 z-50 -translate-y-[200%] rounded-md bg-background px-4 py-2 font-medium text-foreground shadow-md ring-2 ring-ring transition-transform focus:translate-y-0 focus-visible:outline-none"
       >
         Skip to content
       </a>
