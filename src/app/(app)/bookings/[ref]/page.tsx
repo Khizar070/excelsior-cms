@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { StatusBadge } from "@/components/bookings/status-badge";
 import { CopyButton } from "@/components/copy-button";
+import { AssignButton } from "@/components/dispatch/assign-button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -13,6 +14,9 @@ import { queryType } from "@/connectors/holidaytaxis/requests";
 import { requireUser } from "@/lib/auth/session";
 import { formatMoney, formatPax, formatSystem, formatTravel } from "@/lib/format";
 import { getBookingDetail, getNotes, type BookingDetail } from "@/modules/bookings/detail";
+import { journeyAssignModels } from "@/modules/dispatch/assign-model";
+import { fleetOptions, type FleetOptions } from "@/modules/dispatch/fleet";
+import type { AssignModel } from "@/modules/dispatch/assign-model";
 import { BOOKING_TYPE_LABEL, JOURNEY_LABEL, dropoffPlace, pickupPlace, transportLine } from "@/modules/bookings/present";
 import { AddNote } from "./add-note";
 import { BookingActions, type ActionsModel } from "./booking-actions";
@@ -44,6 +48,7 @@ async function Detail({ params }: { params: PageProps<"/bookings/[ref]">["params
   const b = await getBookingDetail(ref);
   if (!b) notFound();
 
+  const [assign, fleet] = await Promise.all([journeyAssignModels(b.id), fleetOptions()]);
   const departure = b.journeys.find((j) => j.kind === "departure");
   const qc = queryContext(b.journeys);
   const drivers = b.allocations.flatMap((a) => (a.driver ? [a.driver.name] : []));
@@ -87,11 +92,13 @@ async function Detail({ params }: { params: PageProps<"/bookings/[ref]">["params
       departurePickupAt: qc.departurePickupAt?.toISOString() ?? null,
       nowLocal: qc.nowLocal.toISOString(),
     },
+    assign,
+    canAssign: b.status !== "PCAN" && b.status !== "ACAN",
   };
 
   return (
     <div className="flex flex-col gap-4 pb-24 lg:pb-0">
-      <Header b={b} actions={<BookingActions model={model} />} />
+      <Header b={b} actions={<BookingActions model={model} fleet={fleet} />} />
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-4">
           {b.journeys.length ? (
@@ -100,6 +107,8 @@ async function Detail({ params }: { params: PageProps<"/bookings/[ref]">["params
                 key={j.id}
                 j={j}
                 allocations={b.allocations.filter((a) => a.journeyId === j.id || a.journeyId === null)}
+                assign={assign.find((a) => a.journeyId === j.id)}
+                fleet={fleet}
               />
             ))
           ) : (
@@ -234,13 +243,13 @@ function Mono({ children }: { children: ReactNode }) {
   return <span className="font-mono">{children}</span>;
 }
 
-function JourneyCard({ j, allocations }: { j: Journey; allocations: Allocation[] }) {
+function JourneyCard({ j, allocations, assign, fleet }: { j: Journey; allocations: Allocation[]; assign?: AssignModel; fleet: FleetOptions }) {
   const transport = transportLine(j);
   const newPickup = !!(j.newPickupLocation || j.newPickupAddress1);
   const extras = Array.isArray(j.optionalExtrasJson) ? (j.optionalExtrasJson as { extra?: string; quantity?: number }[]) : [];
 
   return (
-    <Section title={JOURNEY_LABEL[j.kind]}>
+    <Section title={JOURNEY_LABEL[j.kind]} action={assign ? <AssignButton model={assign} fleet={fleet} size="sm" /> : undefined}>
       <dl className="flex flex-col gap-2">
         <Row label={j.kind === "arrival" ? "Arrival pickup" : "Pickup"}>
           <span className={newPickup && j.kind === "departure" ? "rounded bg-status-amended px-1.5 py-0.5 font-semibold text-status-amended-foreground" : "font-semibold"}>
@@ -301,7 +310,10 @@ function JourneyCard({ j, allocations }: { j: Journey; allocations: Allocation[]
                     <Mono>{a.vehicle.registration}</Mono>
                   </>
                 ) : null}
-                {a.sentAt ? null : <span className="text-muted-foreground"> (not sent yet)</span>}
+                <span className="ml-1 font-mono text-xs text-muted-foreground">{a.vehicleIdentifier}</span>
+                {a.sentAt ? (a.httpStatus === 202 ? <span className="text-muted-foreground"> (sent, may not be used)</span> : null) : (
+                  <span className="text-muted-foreground"> ({a.httpStatus ? `send failed, HTTP ${a.httpStatus}` : "not sent yet"})</span>
+                )}
               </span>
             ))
           ) : (
@@ -458,10 +470,15 @@ function eventText(e: Ev): string {
     }
     case "query":
       return `Query: ${queryType(String(p.queryType))?.label ?? String(p.queryType)}`;
-    case "allocation":
-      return "Driver assigned";
-    case "deallocation":
-      return "Driver removed";
+    case "allocation": {
+      const who = [p.driverName, p.registration].filter(Boolean).join(", ");
+      const id = p.vehicleIdentifier ? ` [${p.vehicleIdentifier}]` : "";
+      return `Driver assigned${who ? `: ${who}` : ""}${id}${p.sentToPartner === false ? " (saved, not sent)" : ""}`;
+    }
+    case "deallocation": {
+      const id = p.vehicleIdentifier ? ` [${p.vehicleIdentifier}]` : p.scope === "all" ? " (all)" : "";
+      return `Driver removed${id}${p.reason ? `: ${p.reason}` : ""}`;
+    }
     case "note":
       return "Local note added";
     default:

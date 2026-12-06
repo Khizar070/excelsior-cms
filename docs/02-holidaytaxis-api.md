@@ -147,6 +147,18 @@ notecontent without a flag opens a general query. Single update sends `notes` as
 - Staging test refs: TEST-111111 (200), TEST-222222 (404), TEST-333333 (400 cancelled), TEST-444444 (400 travelled too long ago), TEST-555555 (400 too far in future), TEST-666666 (400 wrong booking type), TEST-888888 (400 unknown identifier), TEST-999999 (202 too early).
 - Live location (later): POST every 5 s, at least every 60 s, from 30 min before pickup to completion; timestamps older than 10 s rejected; statuses BEFORE_PICKUP, WAITING_FOR_CUSTOMER, AFTER_PICKUP, COMPLETED, NO_SHOW.
 
+### 2.10a How the portal sends driver events (task 06)
+
+- Only from the Assign driver window ("Save and send to HolidayTaxis"), one journey at a time, never automatically and never retried. Bodies come from `buildDriverEventBody` in `src/connectors/holidaytaxis/driver-events.ts`; the plan of calls from `planAssignment` in `assign-plan.ts`. The window previews that same plan, so what is shown is what is sent.
+- PUT body: `driver` {name, phoneNumber (E.164), preferredContactMethod, contactMethods (always includes the preferred one), licenseNumber} and `vehicle` {brand (= make), model, color (= colour), description, registration}. Empty values are left out (every field has minLength 1); `vehicle` is left out when no vehicle is chosen.
+- Identifiers: `arr-N`, `dep-N`, `tai-N` per journey, N one higher than any number that booking has used with that prefix (removed ones included), so an identifier HolidayTaxis has seen is never reused. A multi-vehicle booking (`unittype` vehicle, `unitcount` > 1) gets one row, and one identifier, per vehicle.
+- Change of driver or vehicle that HolidayTaxis holds: `DELETE /bookings/{ref}/vehicles/{old}` first, then `PUT /bookings/{ref}/vehicles/{new}`. All DELETEs of a change run before any PUT. If a DELETE fails nothing else is sent and the current driver stays (a 400 "identifier does not exist" counts as removed). Such changes cannot be saved without sending, or the passenger would keep seeing the old driver.
+- Unchanged row: nothing is sent, unless HolidayTaxis has not confirmed it (never sent, failed, 202) or the driver or vehicle record was edited after the last 200. Then the same identifier is PUT again with the full record.
+- "Save without sending" stores a draft allocation (no `sent_at`); drafts are replaced locally without any call.
+- Results: 200 = sent; 202 = stored as sent (HolidayTaxis may hold it) with a warning toast to send again closer to pickup; 400/404/network = the allocation stays saved here but not sent, and the window explains why. Reserved-ref codes (CANCELLED, BOOKING_TRAVELLED_TOO_LONG_AGO, BOOKING_TRAVELS_TOO_LONG_IN_THE_FUTURE, INFORMATION_NOT_EXPECTED_FOR_THIS_BOOKING_TYPE, ATTEMPT_TO_DE_ALLOCATE_A_VEHICLE_IDENTIFIER_THAT_DOES_NOT_EXIST, BOOKING_DATA_PROVIDED_TOO_EARLY) are matched anywhere in the error keys, messages and warnings, because the spec does not say where they appear. Confirm on staging.
+- The Prism mock answers 200 for every ref; 202 and 400 were checked with its `Prefer: code=...` header. The real TEST-111111 to TEST-999999 behaviour needs staging.
+- Cancelled bookings (PCAN/ACAN): drivers can only be removed, not assigned.
+
 ### 2.11 Errors
 
 - Shape `{ "errors": { "<category>": "<message>" }, "warnings": [] }`.

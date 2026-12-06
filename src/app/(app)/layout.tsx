@@ -33,6 +33,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
     <SidebarProvider>
       {/* Moved off-screen rather than sr-only + padding, so it cannot show as an empty box. */}
       <a
+        data-print="hide"
         href="#main"
         className="fixed top-2 left-2 z-50 -translate-y-[200%] rounded-md bg-background px-4 py-2 font-medium text-foreground shadow-md ring-2 ring-ring transition-transform focus:translate-y-0 focus-visible:outline-none"
       >

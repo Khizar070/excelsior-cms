@@ -181,3 +181,30 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Print (day sheet): only the page content, black on white, no app chrome. */
+@media print {
+  @page {
+    size: A4 landscape;
+    margin: 10mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  [data-slot="sidebar"],
+  [data-slot="sidebar-gap"],
+  [data-slot="sidebar-container"],
+  [data-print="hide"],
+  [data-sonner-toaster] {
+    display: none !important;
+  }
+  [data-slot="sidebar-inset"],
+  main {
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+    background: #fff !important;
+  }
+}

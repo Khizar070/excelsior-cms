@@ -34,7 +34,7 @@ export function TopBar({
   account: ReactNode;
 }) {
   return (
-    <header className="sticky top-0 z-20 border-b border-sidebar-border bg-sidebar text-sidebar-foreground lg:bg-background lg:text-foreground lg:border-border">
+    <header data-print="hide" className="sticky top-0 z-20 border-b border-sidebar-border bg-sidebar text-sidebar-foreground lg:bg-background lg:text-foreground lg:border-border">
       <div className="flex h-14 items-center gap-1 px-2 md:px-4 lg:gap-3 lg:px-6">
         <SidebarTrigger className="size-11 shrink-0" aria-label="Open menu" />
 

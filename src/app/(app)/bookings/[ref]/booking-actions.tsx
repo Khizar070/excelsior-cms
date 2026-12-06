@@ -1,9 +1,10 @@
 "use client";
 
-import { AlertTriangle, CalendarClock, CheckCheck, MessageSquareWarning, MoreHorizontal } from "lucide-react";
+import { AlertTriangle, CalendarClock, CheckCheck, MessageSquareWarning, MoreHorizontal, UserMinus, UserPlus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { AssignDialog } from "@/components/dispatch/assign-dialog";
 import { RequestPreview, ResponsiveDialog } from "@/components/responsive-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -29,6 +32,8 @@ import {
   type QueryType,
   type ReconfirmInput,
 } from "@/connectors/holidaytaxis/requests";
+import type { AssignModel } from "@/modules/dispatch/assign-model";
+import type { FleetOptions } from "@/modules/dispatch/fleet";
 import { AcceptDialog, type PendingItem } from "../../pending/pending-view";
 import { raiseQueryAction, reconfirmAction } from "./actions";
 
@@ -47,13 +52,20 @@ export interface ActionsModel {
     departurePickupAt: string | null;
     nowLocal: string;
   };
+  /** One per journey */
+  assign: AssignModel[];
+  /** False for cancelled bookings: drivers can only be removed */
+  canAssign: boolean;
 }
 
 type Open = "accept" | "reconfirm" | "query" | null;
 
-export function BookingActions({ model }: { model: ActionsModel }) {
+export function BookingActions({ model, fleet }: { model: ActionsModel; fleet: FleetOptions }) {
   const [open, setOpen] = useState<Open>(null);
+  const [assigning, setAssigning] = useState<{ journeyId: string; removeAll: boolean } | null>(null);
   const close = () => setOpen(null);
+  const withDriver = model.assign.filter((a) => a.current.length > 0);
+  const assignModel = assigning ? model.assign.find((a) => a.journeyId === assigning.journeyId) : undefined;
 
   const more = (
     <DropdownMenu>
@@ -72,9 +84,48 @@ export function BookingActions({ model }: { model: ActionsModel }) {
           <MessageSquareWarning aria-hidden />
           Raise query
         </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        {withDriver.length === 0 ? (
+          <DropdownMenuItem disabled>
+            <UserMinus aria-hidden />
+            Remove driver
+          </DropdownMenuItem>
+        ) : (
+          withDriver.map((a) => (
+            <DropdownMenuItem key={a.journeyId} variant="destructive" onSelect={() => setAssigning({ journeyId: a.journeyId, removeAll: true })}>
+              <UserMinus aria-hidden />
+              Remove driver{model.assign.length > 1 ? ` (${a.kindLabel})` : ""}
+            </DropdownMenuItem>
+          ))
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
+  const assignButtonClass = "min-h-11 flex-1 lg:min-h-9 lg:flex-none";
+  const assign =
+    !model.canAssign || model.assign.length === 0 ? null : model.assign.length === 1 ? (
+      <Button variant={model.accept ? "outline" : "default"} className={assignButtonClass} onClick={() => setAssigning({ journeyId: model.assign[0].journeyId, removeAll: false })}>
+        <UserPlus aria-hidden />
+        Assign driver
+      </Button>
+    ) : (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button variant={model.accept ? "outline" : "default"} className={assignButtonClass}>
+            <UserPlus aria-hidden />
+            Assign driver
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-52">
+          <DropdownMenuLabel>Which journey?</DropdownMenuLabel>
+          {model.assign.map((a) => (
+            <DropdownMenuItem key={a.journeyId} onSelect={() => setAssigning({ journeyId: a.journeyId, removeAll: false })}>
+              {a.kindLabel} · {a.pickupLabel}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+    );
   const accept = model.accept ? (
     <Button className="min-h-11 flex-1 lg:min-h-9 lg:flex-none" onClick={() => setOpen("accept")}>
       <CheckCheck aria-hidden />
@@ -87,6 +138,7 @@ export function BookingActions({ model }: { model: ActionsModel }) {
       {/* Desktop: in the header */}
       <div className="hidden items-center gap-2 lg:flex">
         {accept}
+        {assign}
         {more}
       </div>
       {/* Mobile: sticky bar above the bottom tabs */}
@@ -95,9 +147,21 @@ export function BookingActions({ model }: { model: ActionsModel }) {
         role="toolbar"
         aria-label="Booking actions"
       >
-        {accept ?? <div className="flex-1" />}
+        {accept}
+        {assign}
+        {!accept && !assign ? <div className="flex-1" /> : null}
         {more}
       </div>
+
+      {assignModel && assigning ? (
+        <AssignDialog
+          model={assignModel}
+          fleet={fleet}
+          open
+          removeAll={assigning.removeAll}
+          onClose={() => setAssigning(null)}
+        />
+      ) : null}
 
       {model.accept ? <AcceptDialog item={model.accept} open={open === "accept"} onClose={close} /> : null}
       {model.reconfirm ? (

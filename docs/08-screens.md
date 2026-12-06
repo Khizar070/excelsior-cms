@@ -90,6 +90,7 @@ Opened from Booking detail or Day sheet, per journey.
 - Buttons: "Save and send to HolidayTaxis", "Save without sending" (for drafts), "Cancel".
 - Changing an assigned driver shows that the old allocation will be removed first.
 - Result shown as a toast; failures stay in the dialog with the reason.
+- Built (task 06): a header "Assign driver" button (journey menu for return transfers), a "Change" / "Assign driver" button on each journey card and "Remove driver" in the More menu. The window lists every call in order (DELETE before PUT) with the driver and vehicle fields and the raw body. "Save without sending" is disabled when the change touches a driver HolidayTaxis already has. Choosing a driver pre-selects the vehicle they used last.
 
 ## 7. Day sheet `/day`
 
@@ -101,6 +102,7 @@ Purpose: plan and print a day.
 - Summary: total jobs, unassigned, by vehicle type.
 - "Print" produces a clean black-and-white layout (print stylesheet), one line per job with flight numbers and phone numbers.
 - Mobile: grouped by hour, cards, inline assign opens the drawer.
+- Built (task 06): `/day?date=YYYY-MM-DD&unassigned=1`. Desktop rows have an inline driver picker; picking opens the assign window pre-filled, so nothing is sent without seeing it. Multi-vehicle jobs open the window directly. Print is A4 landscape with passenger and driver phone numbers; only pending and accepted bookings are jobs (cancellations are left out).
 
 ## 8. Drivers `/drivers` and Vehicles `/vehicles`
 

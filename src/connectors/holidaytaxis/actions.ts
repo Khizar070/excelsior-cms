@@ -4,6 +4,7 @@
 // Writes are never retried automatically (see client.ts).
 
 import { htx, type HtxClient, type HtxPaths } from "./client";
+import type { DriverEventBody } from "./driver-events";
 
 export const PENDING_STATUSES = ["PCON", "PAMM", "PCAN"] as const;
 export type PendingStatus = (typeof PENDING_STATUSES)[number];
@@ -94,6 +95,36 @@ export async function deallocateAll(ref: string, client: HtxClient = htx()): Pro
   try {
     const { data, error, response } = await client.DELETE("/bookings/{bookingRef}/vehicles", {
       params: { path: { bookingRef: ref } },
+    });
+    return toResult(response, data ?? error);
+  } catch {
+    return NETWORK_FAILURE;
+  }
+}
+
+/** PUT /bookings/{ref}/vehicles/{id}: driver and vehicle for one identifier. Replaces what was stored there. Never retried. */
+export async function putDriverEvent(
+  ref: string,
+  vehicleIdentifier: string,
+  body: DriverEventBody,
+  client: HtxClient = htx(),
+): Promise<HtxWriteResult> {
+  try {
+    const { data, error, response } = await client.PUT("/bookings/{bookingRef}/vehicles/{vehicleIdentifier}", {
+      params: { path: { bookingRef: ref, vehicleIdentifier } },
+      body,
+    });
+    return toResult(response, data ?? error);
+  } catch {
+    return NETWORK_FAILURE;
+  }
+}
+
+/** DELETE /bookings/{ref}/vehicles/{id}: de-allocate one driver and vehicle. Never retried. */
+export async function deleteDriverEvent(ref: string, vehicleIdentifier: string, client: HtxClient = htx()): Promise<HtxWriteResult> {
+  try {
+    const { data, error, response } = await client.DELETE("/bookings/{bookingRef}/vehicles/{vehicleIdentifier}", {
+      params: { path: { bookingRef: ref, vehicleIdentifier } },
     });
     return toResult(response, data ?? error);
   } catch {

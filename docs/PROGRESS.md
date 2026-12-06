@@ -2,6 +2,27 @@
 
 Task prompts live in `docs/prompts/`. Newest first.
 
+## Task 06: Drivers, vehicles, assign driver and day sheet (6 Dec 2026), done
+
+**Built**
+- Drivers `/drivers` and Vehicles `/vehicles`: search and Active / Inactive / All filter in the URL, cards below `md`, table from `md`, add and edit in a Dialog (Drawer below `lg`) with react-hook-form + Zod (`modules/dispatch/schemas.ts`). Phone is normalised to E.164 with +44 by default ("07700 900123", "+44 (0)7700…", "0033…" all work) and the form shows what will be sent. The preferred contact method is always one of the contact methods. Plates are upper-cased and unique. Records with any allocation can only be deactivated; unused ones can be deleted after a confirmation.
+- Assign driver window (`components/dispatch/assign-dialog.tsx`), per journey: searchable driver and vehicle pickers (shadcn Command + Popover), one row per vehicle when `unitcount` > 1, "Add new driver" / "Add new vehicle" inline, seat-count warning, preview of every call in order with the exact fields and body, "Save and send to HolidayTaxis" / "Save without sending" / "Cancel". Opened from the booking header (journey menu for return transfers), each journey card, "Remove driver" in More, and the day sheet.
+- Sending (`connectors/holidaytaxis/assign-plan.ts`, `allocate.ts`, `driver-events.ts`): identifiers `arr-N` / `dep-N` / `tai-N`; a change sends DELETE of the old identifier first, then PUT of a new one with the full record; a failed DELETE stops the change; 200 / 202 / 400 each get a plain message (202 as a warning toast). Rules in 02-holidaytaxis-api.md 2.10a, storage in 04-data-model.md.
+- Day sheet `/day`: Previous / Today / Tomorrow / Next and a date field, summary (jobs, no driver, by vehicle type), "Unassigned only", cards grouped by hour below `md`, table with an inline driver picker from `md`, and a black-and-white A4 print layout (one line per job with flight, passenger and driver phone, extras in bold). App chrome is hidden when printing.
+- Booking detail: journeys show each allocation's identifier and whether it was sent; history shows driver, plate and identifier for allocation events.
+
+**Verified**
+- 114 unit tests (new: phone normalisation, driver and vehicle forms, PUT body, identifiers, the assign plan incl. DELETE-before-PUT and the "must be sent" rule, PUT/DELETE requests and headers, no retry on writes, 202/400 messages for each reserved-ref code).
+- Scratch script against the Prism mock and the local DB with a booking stored as TEST-111111 (return transfer): assign and send, change (DELETE arr-1 then PUT arr-2), change without sending refused, save without sending, send the draft, nothing to send when unchanged, remove, 202 (via Prism `Prefer: code=202`), DELETE answering 400 stops the change, stale window refused. `api_calls` showed exactly the expected calls; each wrote one booking event. Test booking deleted afterwards.
+- Browser (Edge headless, production build, mock mode): assign, change, add driver inline, remove driver on DEMO-100008; day-sheet inline picker then "Save without sending"; drivers form validation, add and delete; print layout. Drivers, Vehicles, Day sheet and Booking detail at 360 px and 1440 px in light and dark: no horizontal scroll, no app console errors.
+- Lint, type-check and production build pass.
+
+**Notes**
+- The Prism mock answers 200 to every ref, so the TEST-111111 to TEST-999999 outcomes were checked with `Prefer: code=` and unit tests; run the reserved refs on staging (09-testing.md). Where HolidayTaxis puts those codes in a 400/202 body is not documented; the portal searches error keys, messages and warnings.
+- Email spm@holidaytaxis.com before sending driver events on staging or production (2.10).
+- Seeded allocations sent "a day ago" show as needing a resend, because seeding updates the drivers afterwards.
+- Demo data re-seeded after testing; the throwaway admin was deleted.
+
 ## Task 05: Bookings list and Booking detail (6 Dec 2026), done
 
 **Built**
