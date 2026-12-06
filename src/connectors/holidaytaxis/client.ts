@@ -164,3 +164,11 @@ export function htx(): HtxClient {
   shared ??= createHtxClient();
   return shared;
 }
+
+/** Which HolidayTaxis environment the server talks to (shown on the dashboard; no secrets). */
+export function htxEnvironment(): "Mock" | "Staging" | "Production" | "Not configured" {
+  if (isMockMode()) return "Mock";
+  const url = process.env.HTX_BASE_URL ?? "";
+  if (!url) return "Not configured";
+  return /htxstaging/i.test(url) ? "Staging" : "Production";
+}

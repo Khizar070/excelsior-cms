@@ -17,6 +17,7 @@ if (process.env.NODE_ENV === "production") {
 const now = new Date();
 const today = dateInZone(now, "Europe/London");
 const tomorrow = addDays(today, 1);
+const inThreeDays = addDays(today, 3);
 const at = (day: string, hhmm: string) => `${day}T${hhmm}:00`;
 const utc = (minutesAgo: number) => new Date(now.getTime() - minutesAgo * 60_000).toISOString().slice(0, 19);
 
@@ -98,6 +99,8 @@ interface Demo {
   notes?: string[];
   /** Journeys to leave without a driver ("arrival", "departure", "tailormade") */
   noDriver?: string[];
+  /** Pending booking that already had a driver sent to HolidayTaxis (e.g. cancelled after allocation) */
+  driverSent?: boolean;
 }
 
 function payload(d: Demo) {
@@ -151,6 +154,7 @@ const demos: Demo[] = [
     lead: ["Mrs", "Morgan", "Lee", "203"], vehicle: ["Shared Standard Shuttle", "passenger", 2], pax: [2, 0, 0], costs: [3200, 0, 0],
     arrival: arrivalBlock(at(today, "18:20"), STN, "FR1234", origin("Dublin Airport", "DUB"), SOUTHBANK),
     bookedMinutesAgo: 60 * 24 * 20, modifiedMinutesAgo: 30, cancelledMinutesAgo: 30,
+    driverSent: true,
   },
   {
     ref: "DEMO-100004", bookingreference: "DM1A04", status: "ACON", bookingtype: "Return transfer",
@@ -200,6 +204,12 @@ const demos: Demo[] = [
     lead: ["Ms", "Riley", "Moreau", "210"], vehicle: ["Private Standard Car 1 - 3", "vehicle", 1], pax: [2, 0, 0], costs: [4800, 0, 0],
     arrival: arrivalBlock(at(tomorrow, "13:30"), STP, null, null, KENS, null, "ES9024"),
     bookedMinutesAgo: 60 * 24 * 2, notes: ["Confirmed Booking"],
+  },
+  {
+    ref: "DEMO-100011", bookingreference: "DM1A11", status: "PCON", bookingtype: "Departure",
+    lead: ["Ms", "Harper", "Quist", "211"], vehicle: ["Private Standard Car 1 - 3", "vehicle", 1], pax: [3, 0, 0], costs: [6200, 0, 0],
+    departure: departureBlock(at(inThreeDays, "08:00"), at(inThreeDays, "11:25"), LHR, "BA306", origin("Paris Charles de Gaulle Airport", "CDG"), RITZ),
+    bookedMinutesAgo: 20,
   },
 ];
 
@@ -259,7 +269,7 @@ async function main() {
       where: { partnerId_partnerRef: { partnerId: partner.id, partnerRef: d.ref } },
       include: { journeys: true },
     });
-    if (d.status === "ACON" || d.status === "AAMM") {
+    if (d.status === "ACON" || d.status === "AAMM" || d.driverSent) {
       for (const j of row.journeys) {
         if (d.noDriver?.includes(j.kind)) continue;
         const i = driverIndex++ % drivers.length;
@@ -270,6 +280,7 @@ async function main() {
             vehicleIdentifier: `${j.kind.slice(0, 3)}-1`,
             driverId: drivers[i].id,
             vehicleId: vehicleRows[i].id,
+            ...(d.driverSent ? { sentAt: new Date(now.getTime() - 60 * 24 * 60_000), httpStatus: 200 } : {}),
           },
         });
       }

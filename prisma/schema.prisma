@@ -40,6 +40,7 @@ enum UnitType {
 
 enum AckStatus {
   none
+  sending // claimed by an accept in progress (guards double sends)
   sent
   failed
 }

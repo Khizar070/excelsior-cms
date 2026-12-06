@@ -2,6 +2,28 @@
 
 Task prompts live in `docs/prompts/`. Newest first.
 
+## Task 04: Dashboard and Pending queue (6 Dec 2026), done
+
+**Built**
+- Dashboard `/`, following the approved prototype (artifact "Excelsior CMS Dashboard Prototype"): 24-hour alert, Needs action tiles (New / Amended / Cancelled, red outline when one travels within 24 h, link to that Pending tab), Today's jobs (table from `md`, cards below), Tomorrow (counts and first three pickups), Open queries (latest HolidayTaxis note), Sync health (last run, last success, changed, API version and environment). Skeleton loading, empty texts, shared error state; refreshes every 60 s while the tab is visible.
+- Pending `/pending`: tabs New / Amended / Cancelled with counts (red count when something travels within 24 h), `?tab=` deep links, sorted by first pickup, "Within 24 h" flag. Cards below `md`, table from `md`.
+- Amended rows show "What changed" since the last accepted stored version (`connectors/holidaytaxis/changes.ts` labels the diff from `modules/bookings/diff.ts`: times, prices, merged address lines and extras).
+- Accept: confirmation (AlertDialog from `lg`, Drawer below) showing the exact transition (PCON → ACON, PAMM → AAMM, PCAN → ACAN). One `PUT /bookings/{ref}` with only `status`, never retried, never automatic. Result in `booking_events`, toast on success, the reason inside the dialog on failure. Double sends are blocked by the `sending` claim (see 04-data-model.md).
+- Cancellation with a driver: warning on the row and in the dialog; after ACAN succeeds, `DELETE /bookings/{ref}/vehicles` (only if the allocation was ever sent to HolidayTaxis), then local allocations are ended. If the removal fails, the cancellation stays accepted and staff are told the driver is still assigned.
+- Bulk select (from `lg`): "Accept selected" confirms the list, then sends one booking at a time with a progress bar, per-booking result and "Stop after this one".
+- Seed: the pending cancellation now has a driver that was sent to HolidayTaxis, plus a new booking three days out (not flagged).
+
+**Verified**
+- 68 unit tests (new: status PUT body/headers, error categories, no retry on writes, de-allocation call, "What changed" labels, 24-hour flag, formatting).
+- Against the Prism mock with a production build (HTX_USE_MOCK=true): mobile accept of the cancellation (ACAN then DELETE vehicles, allocation ended); desktop accept of the amendment (AAMM); a second page with a stale list was refused ("changed since the list loaded") and sent nothing; bulk accept of the new bookings (one PUT each, "All 2 accepted"); with the mock stopped, Accept showed "Could not reach HolidayTaxis", recorded a `network` event and left the booking pending as `failed`. `api_calls` showed exactly one PUT per accepted booking and one DELETE.
+- Dashboard and all three Pending tabs at 360 px and 1440 px in light and dark: no horizontal scroll, no console errors apart from prefetches of `/bookings/<ref>` (404 until task 05 builds the booking page).
+- Lint, type-check and production build pass.
+
+**Notes**
+- Links to `/bookings/<ref>` and "Assign driver" go to pages built in tasks 05 and 06.
+- The accept response (a full booking) is not stored; the next sync picks up the new status and stores the version as usual.
+- Test data: demo bookings were re-seeded after testing; the mock booking `TEST-26767397` was put back to PCON.
+
 ## Task 03 follow-up: shell check in dev (6 Dec 2026)
 
 Reported on `localhost:3000` at 1366 px, dark: sidebar missing, "Toggle Sidebar" screen-reader text visible over the title, "Skip to content" showing as a black box, 3 issues in the dev overlay.
