@@ -2,6 +2,28 @@
 
 Task prompts live in `docs/prompts/`. Newest first.
 
+## Task 05: Bookings list and Booking detail (6 Dec 2026), done
+
+**Built**
+- Bookings `/bookings`: search (ref, booking reference, order ref, passenger name, flight number) and filters (pickup date range, status incl. "Pending (any)", type, gateway, driver assigned, open query). Toolbar from `lg` (applies on change), bottom Sheet below `lg` ("Show results"). TanStack Table v9 from `md` with sort by pickup (soonest/latest), cards below `md`, 50 per page with numbered pagination. Filters live in the URL, so back/forward and shared links work. Loading skeleton, empty states for "no bookings yet" and "nothing matches".
+- Booking detail `/bookings/[ref]`: header with mono ref and copy button, booking reference, order ref, status, type, open query and "last accept failed" badges. Cards for each journey (arrival / departure / tailormade, reconfirmed pickup highlighted, driver and vehicle per journey), passengers (tap to call), vehicle and extras (child seats highlighted), price, notes (HolidayTaxis and local, add local note), history (sync, accept, reconfirm, query, note, allocation events with time, user and result) and dates in UK time. Two columns from `lg`. Not-found page for unknown refs.
+- Actions (desktop header; sticky bar above the bottom tabs on mobile), each in a confirmation that shows the exact request: Accept (reuses the Pending dialog, only when pending), Reconfirm pickup (date, time and full address sent together), Raise query (one type per request, notes required where the API requires them, no-show blocked before pickup time). Results go to `booking_events`; a failure is explained in the dialog.
+- Notes are refreshed from HolidayTaxis when a booking opens (see 02-holidaytaxis-api.md 2.9a).
+- New column `bookings.first_pickup_at` (migration `booking_first_pickup`, backfilled).
+- Shell fix: `usePathname()` in the sidebar, bottom tabs and top bar now sits inside Suspense (`components/shell/with-pathname.tsx`). Next 16.3 requires this for dynamic routes like `/bookings/[ref]`; without it the production build fails.
+
+**Verified**
+- 75 unit tests (new: reconfirm and query bodies, required notes, no-show blocking, update and notes calls).
+- Against the Prism mock (production build, HTX_USE_MOCK=true): search, every filter (toolbar and mobile Sheet) and sort; reconfirm pickup, a wrong-resort query (blocked without a note, sent with one), local note, accept from the detail page, unknown ref. Each action made exactly one PUT with the previewed body and wrote an event with the user and result. With the mock stopped: the notes warning showed and the query failed with "Could not reach HolidayTaxis".
+- The stock mock rejects the documented `pickupdate` format (see 2.9a), so the reconfirm success path was tested with a scratch copy of the spec without `format: date-time`.
+- List, filters, detail and reconfirm dialog/drawer at 360 px and 1440 px in light and dark: no horizontal scroll, no console errors.
+- Lint, type-check and production build pass.
+
+**Notes**
+- "Assign driver" and "Remove driver" (detail header and journeys) come with task 06.
+- After an update, HolidayTaxis returns the full booking; it is stored when the ref matches. The mock returns another booking, so in mock mode the page updates at the next sync.
+- Demo data re-seeded after testing.
+
 ## Task 04: Dashboard and Pending queue (6 Dec 2026), done
 
 **Built**

@@ -131,6 +131,9 @@ model Booking {
   dateCancelledUtc DateTime? @map("date_cancelled_utc")
   lastActionUtc    DateTime? @map("last_action_utc")
 
+  // Earliest journey pickup (local wall-clock, same convention as journeys.pickup_at). For sorting/filtering lists.
+  firstPickupAt DateTime? @map("first_pickup_at")
+
   hasOpenQuery Boolean   @default(false) @map("has_open_query")
   ackStatus    AckStatus @default(none) @map("ack_status")
   rawJson      Json      @map("raw_json")
@@ -148,6 +151,7 @@ model Booking {
 
   @@unique([partnerId, partnerRef])
   @@index([status])
+  @@index([firstPickupAt])
   @@index([lastActionUtc])
   @@index([bookingReference])
   @@map("bookings")

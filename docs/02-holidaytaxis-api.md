@@ -128,6 +128,13 @@ Only when HolidayTaxis must act. Never for information or automated status messa
 
 notecontent without a flag opens a general query. Single update sends `notes` as an array; batch update sends `notes.note` as an object (the two request schemas differ, follow each exactly).
 
+### 2.9a How the portal sends these (task 05)
+
+- Reconfirm pickup and queries both use `PUT /bookings/{ref}` (`booking-request-update-individual`), one booking per request, never retried. Bodies are built in `src/connectors/holidaytaxis/requests.ts`; the confirmation dialog previews the same body.
+- Reconfirm always sends `newpickupaccom`, `newpickupaddress1`-`3` and `departure.pickupdate` together. `pickupdate` is local UK time as `YYYY-MM-DDTHH:MM:SS` with no offset (the spec examples and its `dateformat` error use this). The spec marks the field `format: date-time`, which Prism validates strictly (RFC 3339 needs an offset), so the stock mock answers 400 to a correct request. Test against a copy of the spec without the `format: date-time` lines; do not add `Z` (it would mean UTC).
+- In the single update `notes` is an array: `notes: [{ <querytype>: 1, notecontent? }]`. A note on its own opens a general query. The UI blocks `noshowarrival`/`noshowdeparture` until that journey's pickup time and requires `notecontent` for `wrongresort`, `ratediscrepancy` and a general query; the server checks again.
+- Notes are refreshed with `GET /bookings/notes/{ref}` when a booking page opens (at most once a minute per booking, 6 s cap). HolidayTaxis notes are replaced; local notes are never sent or touched.
+
 ### 2.10 Driver events (v1 uses PUT and DELETE only)
 
 - Email spm@holidaytaxis.com before sending any driver events.

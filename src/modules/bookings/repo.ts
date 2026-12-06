@@ -52,8 +52,13 @@ export async function saveBooking(
     }
 
     const status = nb.fields.status;
+    const pickups = nb.journeys
+      .map((j) => j.pickupAt)
+      .filter((d): d is Date => d instanceof Date)
+      .map((d) => d.getTime());
     const data = {
       ...nb.fields,
+      firstPickupAt: pickups.length ? new Date(Math.min(...pickups)) : null,
       rawJson: nb.raw,
       rawHash: nb.rawHash,
       syncedAt: now,

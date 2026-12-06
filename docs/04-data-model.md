@@ -40,3 +40,8 @@ Schema: `prisma/schema.prisma`, migration `prisma/migrations/*_init`.
 
 - **bookings.ack_status** gained `sending`. Accepting a booking first claims it (`none`/`failed` to `sending`, only while the status is still the pending one the user confirmed), so a double click, a second tab or a bulk run cannot send the same status twice. A claim older than 2 minutes counts as abandoned. Success sets the new status (ACON/AAMM/ACAN) and `sent`; failure sets `failed` and the booking stays in Pending for a retry.
 - Each attempt writes a `status_ack` booking event: payload `{from, to}`, result `{ok, httpStatus, category, errors, warnings}`, and the user. Removing a driver after an accepted cancellation writes a `deallocation` event and sets `allocations.deallocated_at`.
+
+## First pickup (migration `booking_first_pickup`, 6 Dec 2026)
+
+- **bookings.first_pickup_at** (indexed): the earliest journey pickup, same local wall-clock convention as `journeys.pickup_at`. Set by `saveBooking` on every stored change and backfilled from journeys by the migration. Used to sort the Bookings list and Pending by pickup without a join.
+- Detail-page actions write `reconfirm` and `query` events (payload = the exact request body; result as for `status_ack` plus `stored`, true when the booking returned by HolidayTaxis was saved) and `note` events for local notes (payload holds only the length).

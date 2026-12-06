@@ -3,7 +3,7 @@
 // One booking per request (PUT), as 2.11 recommends: batch updates cannot report failures reliably.
 // Writes are never retried automatically (see client.ts).
 
-import { htx, type HtxClient } from "./client";
+import { htx, type HtxClient, type HtxPaths } from "./client";
 
 export const PENDING_STATUSES = ["PCON", "PAMM", "PCAN"] as const;
 export type PendingStatus = (typeof PENDING_STATUSES)[number];
@@ -51,16 +51,41 @@ function toResult(response: Response, body: unknown): HtxWriteResult {
 
 const NETWORK_FAILURE: HtxWriteResult = { ok: false, httpStatus: null, category: "network", errors: null, warnings: [] };
 
-/** PUT /bookings/{ref} with only `status` (PCON->ACON, PAMM->AAMM, PCAN->ACAN). */
-export async function sendStatus(ref: string, status: AckTarget, client: HtxClient = htx()): Promise<HtxWriteResult> {
+type UpdateBody = NonNullable<HtxPaths["/bookings/{bookingRef}"]["put"]["requestBody"]>["content"]["application/json"];
+
+export interface HtxUpdateResult extends HtxWriteResult {
+  /** The response body on success (HolidayTaxis returns the full booking) */
+  data: unknown;
+}
+
+/** PUT /bookings/{ref}: status, pickup details or a query. One booking per request; never retried. */
+export async function sendUpdate(ref: string, body: UpdateBody, client: HtxClient = htx()): Promise<HtxUpdateResult> {
   try {
     const { data, error, response } = await client.PUT("/bookings/{bookingRef}", {
       params: { path: { bookingRef: ref } },
-      body: { status },
+      body,
     });
-    return toResult(response, data ?? error);
+    return { ...toResult(response, data ?? error), data: response.ok ? data : null };
   } catch {
-    return NETWORK_FAILURE;
+    return { ...NETWORK_FAILURE, data: null };
+  }
+}
+
+/** PUT /bookings/{ref} with only `status` (PCON->ACON, PAMM->AAMM, PCAN->ACAN). */
+export async function sendStatus(ref: string, status: AckTarget, client: HtxClient = htx()): Promise<HtxWriteResult> {
+  const r = await sendUpdate(ref, { status }, client);
+  return { ok: r.ok, httpStatus: r.httpStatus, category: r.category, errors: r.errors, warnings: r.warnings };
+}
+
+/** GET /bookings/notes/{ref}. 204 or an empty body means no notes. */
+export async function fetchNotes(ref: string, client: HtxClient = htx()): Promise<HtxWriteResult & { data: unknown }> {
+  try {
+    const { data, error, response } = await client.GET("/bookings/notes/{bookingRef}", {
+      params: { path: { bookingRef: ref } },
+    });
+    return { ...toResult(response, data ?? error), data: response.ok ? (data ?? null) : null };
+  } catch {
+    return { ...NETWORK_FAILURE, data: null };
   }
 }
 
@@ -91,7 +116,9 @@ export function describeFailure(r: HtxWriteResult, action: string): string {
       return "HolidayTaxis is limiting requests right now. Wait a minute and try again.";
     case "server_error":
       return `HolidayTaxis had a server error (HTTP ${r.httpStatus}). Try again in a few minutes.`;
-    default:
-      return `HolidayTaxis rejected the request to ${action} (HTTP ${r.httpStatus ?? "no response"}).`;
+    default: {
+      const detail = r.errors ? Object.values(r.errors).filter(Boolean)[0] : undefined;
+      return `HolidayTaxis rejected the request to ${action} (HTTP ${r.httpStatus ?? "no response"})${detail ? `: ${detail}` : "."}`;
+    }
   }
 }

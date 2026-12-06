@@ -429,7 +429,7 @@ function AcceptBody({ item, error }: { item: PendingItem; error: string | null }
   );
 }
 
-function AcceptDialog({ item, open, onClose }: { item: PendingItem; open: boolean; onClose: () => void }) {
+export function AcceptDialog({ item, open, onClose }: { item: PendingItem; open: boolean; onClose: () => void }) {
   const isMobile = useIsMobile();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
