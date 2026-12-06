@@ -32,7 +32,7 @@ export function BrandLogo({ className, compact = false }: { className?: string; 
         <img
           src="/logo.png"
           alt="Excelsior Cars London"
-          className={cn("w-auto object-contain", compact ? "max-h-6 max-w-6" : "max-h-10 max-w-full")}
+          className={cn("w-auto object-contain", compact ? "max-h-6 max-w-6" : "h-full max-w-full py-2")}
           onError={() => setFailed(true)}
           // The error can fire before hydration (prerendered HTML), so also check on mount.
           ref={(el) => {

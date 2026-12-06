@@ -16,7 +16,7 @@ export default function LoginPage() {
         <ThemeToggle />
       </div>
       <div className="flex w-full max-w-[400px] flex-col gap-6">
-        <BrandLogo />
+        <BrandLogo className="h-28" />
         <Card>
           <CardHeader>
             <CardTitle className="text-xl">Sign in</CardTitle>

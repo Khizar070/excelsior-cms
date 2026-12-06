@@ -17,6 +17,8 @@ Reported on `localhost:3000` at 1366 px, dark: sidebar missing, "Toggle Sidebar"
 
 **Verified** on the dev server after login, at 360, 1024 and 1366 px in light and dark: sidebar shown at 1024 and 1366 (256 px) and hidden at 360 with bottom tabs shown; no `sr-only` element takes up space; no horizontal scroll; no console errors besides the missing `/logo.png`. After a page load, Tab focuses "Skip to content", which appears top-left and jumps to `#main`. Lint, type-check and 57 tests pass.
 
+**Logo:** the logo had been added as `public/logo.png.png` (double extension), so it returned 404 and the text wordmark showed. Renamed to `public/logo.png`; it now fills its purple block (larger on the login page). Checked on login, sidebar and mobile menu in both themes.
+
 ## Task 03: auth, app shell and security (6 Dec 2026), done
 
 **Built**
@@ -34,7 +36,6 @@ Reported on `localhost:3000` at 1366 px, dark: sidebar missing, "Toggle Sidebar"
 - Type-check, lint and production build pass.
 
 **Not done / notes**
-- `public/logo.png` does not exist yet: the logo block shows a text wordmark until it is added (white logo, transparent background).
 - No login alert email was actually sent (SMTP not configured locally). Check once SMTP is set.
 - Sync now was clicked without the mock running and showed its error toast; run it against the mock when convenient.
 - Settings screens (2FA setup, password change) come in task 07.

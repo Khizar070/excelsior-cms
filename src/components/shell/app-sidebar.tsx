@@ -42,7 +42,7 @@ export function AppSidebar({
           onClick={() => isMobile && setOpenMobile(false)}
           aria-label="Excelsior Cars London, dashboard"
         >
-          <BrandLogo className="h-12 group-data-[collapsible=icon]:hidden" />
+          <BrandLogo className="h-16 group-data-[collapsible=icon]:hidden" />
           <BrandLogo compact className="hidden group-data-[collapsible=icon]:flex" />
         </Link>
       </SidebarHeader>
