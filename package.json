@@ -13,7 +13,9 @@
     "gen:api": "openapi-typescript docs/openapi/holidaytaxis-2026-A.yaml -o src/connectors/holidaytaxis/schema.d.ts",
     "postinstall": "prisma generate",
     "db:seed": "prisma db seed",
-    "db:seed-admin": "tsx prisma/seed-admin.ts"
+    "db:seed-admin": "tsx prisma/seed-admin.ts",
+    "job": "tsx scripts/run-job.ts",
+    "job:initial-load": "tsx scripts/run-job.ts initial-load"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.12",
@@ -34,6 +36,7 @@
     "nodemailer": "^8.0.11",
     "openapi-fetch": "^0.17.0",
     "otpauth": "^9.6.0",
+    "qrcode": "^1.5.4",
     "radix-ui": "^1.8.2",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -49,6 +52,7 @@
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22.20.7",
     "@types/nodemailer": "^8.0.2",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "dotenv": "^18.0.10",

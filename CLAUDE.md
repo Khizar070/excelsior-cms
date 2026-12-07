@@ -12,6 +12,8 @@ Next.js, TypeScript, Tailwind CSS, shadcn/ui, lucide-react, next-themes, Prisma 
 - `npx prisma migrate dev` apply schema changes locally
 - `npm run db:seed` load demo partner, drivers, vehicles and bookings (re-runnable; refuses when NODE_ENV=production)
 - `npm run db:seed-admin` create or reset the admin from ADMIN_EMAIL / ADMIN_PASSWORD (optional ADMIN_NAME)
+- `npm run job -- <sync|initial-load|reconcile|retention|alerts>` run a background job from the shell (same lock and sync_runs record as `/api/jobs/*`)
+- `npm run job:initial-load` initial load from HTX_CONTRACT_START, from the shell (use on Hostinger instead of the HTTP route)
 - `npm test` run tests (Vitest)
 - `npm run lint` / `npm run typecheck` / `npm run build` lint, type-check (runs `next typegen` first), production build
 (Keep this list in sync with package.json.)
@@ -38,3 +40,4 @@ Next.js, TypeScript, Tailwind CSS, shadcn/ui, lucide-react, next-themes, Prisma 
 - Type-check and lint pass.
 - Check the screen at 360 px and 1440 px in both themes if UI changed.
 - Update the relevant doc in `docs/` if behaviour or decisions changed.
+- Add an entry to `docs/CHANGELOG.md` for every change, fix or decision (date, what changed, bugs fixed, decisions with the reason).

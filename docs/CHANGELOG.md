@@ -1,0 +1,139 @@
+# Changelog
+
+Every change, fix and decision, newest first. One entry per task or fix, with the date, what was added or changed, bugs found and fixed, and decisions with the reason. Details and test evidence are in `PROGRESS.md`; this file is the short record.
+
+## 2026-12-08: Task 07, sync log, settings, jobs and go-live readiness
+
+**Added**
+- Sync log `/sync` with run detail and API calls tab; Settings `/settings` (profile, password, 2FA setup, session, theme, alerts, integration info).
+- `/api/jobs/reconcile` (next 72 hours by travel date) and `/api/jobs/retention` (anonymise after `DATA_RETENTION_MONTHS`, prune versions and logs).
+- Email alerts: sync failed, no successful sync in 3 hours, repeated 401s, pending bookings within 24 hours.
+- `npm run job -- …` and `npm run job:initial-load`, the command-line runner promised in task 02 for Hostinger.
+- Sentry (off unless `SENTRY_DSN`) with PII scrubbing.
+- Migration `task07_jobs`; dependency `qrcode`.
+- Docs: Hostinger deployment checklist, pre-go-live checklist status, dependency audit, `docs/FINAL-REPORT.md`, this changelog and the CLAUDE.md rule to keep it.
+
+**Bugs fixed**
+- Production build broke because a client form schema imported the argon2 password module; length rules moved to `password-rules.ts`.
+- Warnings on mobile sync-run cards were red like errors.
+
+**Decisions**
+- Reconciliation also searches tailormade (the spec has the endpoint and tailormade bookings would otherwise only come via last action); a 4xx there is a warning in case it is not enabled for us.
+- Reconciliation runs never move `last_successful_sync_at` and do not count as "synced": they search by travel date, not last action.
+- Alerts are re-sent at most every 6 hours while a problem lasts, immediately for a new pending ref, and reset when it clears, so an hourly failure does not send 24 emails a day.
+- Retention keeps refs, dates, status, route and prices for accounting and clears names, phones, addresses, raw payloads, notes and request bodies; `raw_hash` is kept so an unchanged re-download is not stored again.
+- The 2FA secret is created on the server and handed to the browser sealed, so the browser can never choose it.
+- No new env variable for the browser Sentry DSN: it is derived from `SENTRY_DSN` at build time (a DSN is not secret).
+- npm audit findings (nodemailer, effect) are not reachable in our usage and need major upgrades; left for a planned update and recorded in 06-security.md.
+
+## 2026-12-08: Task 06 review fixes
+
+An independent code review of task 06 found 37 of 41 checks done, 3 partly done, none missing, plus some risks.
+
+**Changed**
+- Day sheet shows the vehicle type from `md` and every optional extra on screen (child, infant and booster seats highlighted), not only in print.
+- `__tests__/allocate.test.ts`: tests for `assignJourney` with an in-memory DB, lock and HolidayTaxis stub (127 unit tests in total).
+
+**Bugs fixed**
+- Two saves of the Assign window at the same moment could plan the same vehicle identifier. `assignJourney` now plans and sends under a per-booking claim (`assign:<bookingId>`, 2 minutes); a second save is refused.
+- A multi-vehicle change where one DELETE failed after another succeeded gave no clear message. It now names the vehicles left without a driver.
+- A failed resend was labelled "202". Send-state labels now come from one helper (`modules/dispatch/status.ts`): "last send failed (HTTP 400), send again".
+- A PUT that got no answer was treated as not sent, so a later change could skip the DELETE. It now counts as possibly received (`sent_at` set, not confirmed).
+- A job with 1 of 3 vehicles staffed counted as assigned. A job now needs a driver until every vehicle has one ("Unassigned only", "Need a driver", "1 of 3 drivers", "NEEDS N MORE" in print).
+- Driver search did not match `07700 900104` or `0033…` against stored E.164 numbers (`phoneSearchDigits`).
+- Accessibility: licence error linked to its field, day-sheet picker has a full accessible name, the reason "Save without sending" is off is shown and linked.
+
+**Decisions**
+- The Assign window, which lists every call and body before sending, is the confirmation for driver events; no extra AlertDialog (recorded in 07-design-system.md).
+- Kept as known notes: the preview uses driver/vehicle details loaded with the page (the server reloads before sending); native date field on the day sheet; inline filters on Drivers/Vehicles mobile; a driver deleted at the same moment it is assigned can leave an allocation without a driver (very unlikely).
+
+## 2026-12-06: Task 06, drivers, vehicles, assign driver and day sheet
+
+**Added**
+- Drivers and Vehicles screens: search, Active/Inactive/All filter, add/edit dialog (drawer below `lg`), phone normalised to E.164 with +44 default, upper-case unique plates. Used records can only be deactivated; unused ones can be deleted.
+- Assign driver window per journey: searchable pickers, one row per vehicle when `unitcount` > 1, inline add, seat warning, preview of every HolidayTaxis call, "Save and send" / "Save without sending".
+- Driver events: identifiers `arr-N` / `dep-N` / `tai-N`; a change sends DELETE of the old identifier before PUT of a new one; a failed DELETE stops the change; 200/202/400 each explained.
+- Day sheet `/day`: date navigation, summary, unassigned filter, inline driver picker, black-and-white A4 print layout.
+
+**Decisions**
+- Allocation rows are never deleted when a driver changes; the old row gets `deallocated_at` so history keeps every identifier sent.
+- "Save without sending" is disabled when the change touches a driver HolidayTaxis already has, so HolidayTaxis is never left with stale data.
+- The Prism mock answers 200 to every ref, so reserved TEST refs were tested with `Prefer: code=` and unit tests; they must be run on staging.
+
+## 2026-12-06: Task 05, bookings list and booking detail
+
+**Added**
+- Bookings `/bookings`: search, filters in the URL (toolbar from `lg`, bottom sheet below), table from `md`, cards below, 50 per page.
+- Booking detail `/bookings/[ref]`: journeys, passengers, vehicle and extras, price, notes (refreshed from HolidayTaxis on open, plus local notes), history, dates.
+- Accept, Reconfirm pickup and Raise query, each confirming the exact PUT body; one request; result in `booking_events`.
+- `bookings.first_pickup_at` (migration `booking_first_pickup`, backfilled) to sort by pickup without a join.
+
+**Bugs fixed**
+- Production build failed on the dynamic `/bookings/[ref]` route because the shell called `usePathname()` outside Suspense (Next 16.3 rule). Moved into `components/shell/with-pathname.tsx`.
+
+**Decisions**
+- The stock mock rejects the documented `pickupdate` format, so the reconfirm success path was tested with a scratch copy of the spec (02-holidaytaxis-api.md 2.9a).
+- The booking HolidayTaxis returns after an update is stored only when its ref matches.
+
+## 2026-12-06: Task 04, dashboard and pending queue
+
+**Added**
+- Dashboard per the approved prototype: 24-hour alert, Needs action tiles, Today's jobs, Tomorrow, Open queries, Sync health; refreshes every 60 s.
+- Pending `/pending` with New / Amended / Cancelled tabs, 24-hour flag and "What changed" for amendments.
+- Accept: confirmation showing the exact transition, one PUT with only `status`, never retried, never automatic. Bulk accept on desktop, one booking at a time with progress and stop.
+- After an accepted cancellation, `DELETE /bookings/{ref}/vehicles` if a driver had been sent.
+- `ack_status` gained `sending` (migration `ack_sending`).
+
+**Decisions**
+- A double click, second tab or bulk run cannot send the same status twice: accepting first claims the booking (`sending`, 2-minute expiry), only while it is still the pending status the user confirmed.
+- If removing the driver fails after ACAN, the cancellation stays accepted and staff are told the driver is still assigned.
+
+## 2026-12-06: Task 03 follow-up, shell check and logo
+
+**Bugs fixed**
+- "Skip to content" showed as a black box when a browser extension overrode `clip-path`. It now sits off-screen and slides in on focus.
+- Hydration errors in dev came from a browser extension adding attributes to `<body>`; `suppressHydrationWarning` on `<body>` only.
+- The logo was committed as `public/logo.png.png` and returned 404. Renamed and resized.
+
+## 2026-12-06: Task 03, auth, app shell and security
+
+**Added**
+- Auth.js credentials login for one admin: argon2id, 12-character minimum, generic errors, lockout (5 per email, 20 per IP in 15 min), 8-hour rolling session re-checked against the DB.
+- TOTP 2FA at login with hashed single-use recovery codes; TOTP secret encrypted at rest (AES-256-GCM).
+- `src/proxy.ts` deny-by-default; security headers (CSP, HSTS, frame, nosniff, referrer, permissions, robots); `robots.txt` disallow all.
+- Login alert email; app shell (sidebar, mobile top bar and bottom tabs, sync chip, Sync now, theme toggle, account menu).
+- `npm run db:seed-admin`.
+
+**Decisions**
+- CSP is static with `'unsafe-inline'` for scripts: nonces would force every page to render dynamically and break the Cache Components static shell.
+- No `upgrade-insecure-requests`: HSTS and the host's redirect cover it, and it breaks local http testing of a production build.
+- Rotating `AUTH_SECRET` makes the stored TOTP secret unreadable; recovery codes are the way back in.
+
+## 2026-12-06: Task 02, HolidayTaxis connector, sync and demo data
+
+**Added**
+- Typed client (`client.ts`): headers set centrally, ~4 req/s, GET-only retries on 429/5xx, every attempt logged to `api_calls` without key or bodies.
+- Mapper with Zod: `""` to null, `booking_N` / `note_N` to arrays, money in minor units, travel times kept local, Return transfer as two journeys.
+- Hourly last-action sync and initial load in monthly windows, DB lock row, `sync_runs` record, hash-based `booking_versions`.
+- `POST /api/jobs/sync` and `/api/jobs/initial-load` behind `x-job-secret` (constant time).
+- `npm run db:seed` demo data.
+
+**Decisions**
+- Search dates are sent with literal colons, as HolidayTaxis documents; the default serializer would send `%3A`.
+- `more` is used only for its page number; the next request goes to our own base URL so the API key is never sent to a host named in a response.
+- Only a fully successful run moves `last_successful_sync_at`; a partial run's window is repeated (upserts are idempotent).
+- Search window overlaps the last success by 2 hours to cover the open UTC-vs-local question.
+- Noted: the initial load runs inside the HTTP request and may hit a proxy timeout on Hostinger; run it from a shell instead (done in task 07: `npm run job:initial-load`).
+
+## 2026-12-06: Task 01, project setup
+
+**Added**
+- Next.js 16 (App Router, TypeScript strict), Tailwind 4, shadcn/ui with the brand theme and Light/Dark/System toggle, Space Grotesk and Space Mono.
+- Prisma 7 schema and first migration (MySQL via `@prisma/adapter-mariadb`), types generated from the HolidayTaxis 2026-A spec, Prism mock (`npm run mock`).
+- Project docs, OpenAPI spec, and a Claude Code deny rule for `.env` files.
+
+**Decisions**
+- Modular monolith: `modules/` and `connectors/` never import from `app/`, so the connector is one adapter among future partners (01-scope-and-decisions.md).
+- Hostinger Business web hosting first; move to a VPS if HolidayTaxis requires a fixed IP.
+- Every booking is accepted manually; nothing is auto-accepted.
+- The spec's example dates have no timezone and fail strict date-time validation, so dates are parsed as naive strings.

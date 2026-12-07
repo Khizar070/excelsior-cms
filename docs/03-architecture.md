@@ -124,3 +124,10 @@ TZ_DISPLAY=Europe/London
 - App shell: route group `src/app/(app)/` with `layout.tsx` (sidebar, top bar, bottom tabs), `loading.tsx`, `error.tsx`. Shell components live in `src/components/shell/`, including their server actions (`actions.ts`: Sync now, sign out) because `components/` may not import from `app/`. Data that needs the session or DB (pending badge, sync chip, account menu) renders in `slots.tsx` behind `<Suspense>` so the static frame prerenders (Cache Components).
 - The sidebar/Sheet breakpoint is `lg` (1024 px): `use-mobile.ts` and `components/ui/sidebar.tsx` were changed from shadcn's default `md`.
 - `npm run typecheck` runs `next typegen` first so route types (`LayoutProps`, `PageProps`) exist without a build.
+
+## Task 07 additions (8 Dec 2026)
+
+- `src/modules/alerts/` (rules + email), `src/modules/bookings/retention.ts`, `src/modules/audit/sync-log.ts`, `src/lib/auth/account.ts` (Settings self-service), `src/lib/auth/password-rules.ts` (length rules that client forms can import without pulling in argon2), `src/lib/outbound-ip.ts`, `src/lib/sentry-scrub.ts`.
+- `scripts/run-job.ts`: CLI for every job (`npm run job -- …`).
+- `src/instrumentation.ts` / `src/instrumentation-client.ts`: Sentry, only when `SENTRY_DSN` is set. No new env variable: `NEXT_PUBLIC_SENTRY_DSN` is derived from `SENTRY_DSN` in `next.config.ts` at build time.
+- New dependency: `qrcode` (2FA setup QR as an SVG data URL; CSP already allows `data:` images).

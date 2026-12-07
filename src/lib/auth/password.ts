@@ -1,16 +1,10 @@
 import { hash, verify } from "@node-rs/argon2";
+import { PASSWORD_MAX_LENGTH, passwordProblem } from "./password-rules";
+
+export { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, passwordProblem } from "./password-rules";
 
 // argon2id (the library default) with OWASP-recommended parameters: 19 MiB memory, 2 iterations.
 const OPTIONS = { memoryCost: 19_456, timeCost: 2, parallelism: 1 } as const;
-
-export const PASSWORD_MIN_LENGTH = 12;
-export const PASSWORD_MAX_LENGTH = 256;
-
-export function passwordProblem(password: string): string | null {
-  if (password.length < PASSWORD_MIN_LENGTH) return `Password must be at least ${PASSWORD_MIN_LENGTH} characters`;
-  if (password.length > PASSWORD_MAX_LENGTH) return `Password must be at most ${PASSWORD_MAX_LENGTH} characters`;
-  return null;
-}
 
 export async function hashPassword(password: string): Promise<string> {
   const problem = passwordProblem(password);

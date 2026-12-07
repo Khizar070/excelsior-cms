@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { db } from "@/lib/db";
-import type { SyncRunStatus } from "@/generated/prisma/client";
+import type { SyncRunKind, SyncRunStatus } from "@/generated/prisma/client";
 
 /** One problem in a run. Message text must not contain personal data (refs are fine). */
 export interface SyncIssue {
@@ -15,12 +15,14 @@ export interface SyncRunResult {
   pages: number;
   bookingsSeen: number;
   bookingsChanged: number;
+  /** Refs saved as new or changed (capped by the caller). */
+  changedRefs?: string[];
   errors: SyncIssue[];
   warnings: string[];
 }
 
-export async function startSyncRun(windowFrom: Date, windowTo: Date) {
-  return db.syncRun.create({ data: { windowFrom, windowTo, status: "running" } });
+export async function startSyncRun(kind: SyncRunKind, windowFrom: Date, windowTo: Date) {
+  return db.syncRun.create({ data: { kind, windowFrom, windowTo, status: "running" } });
 }
 
 export async function finishSyncRun(id: string, r: SyncRunResult) {
@@ -34,6 +36,7 @@ export async function finishSyncRun(id: string, r: SyncRunResult) {
       bookingsChanged: r.bookingsChanged,
       errorsJson: r.errors.length ? (r.errors as unknown as object[]) : undefined,
       warningsJson: r.warnings.length ? r.warnings : undefined,
+      changedRefsJson: r.changedRefs?.length ? r.changedRefs : undefined,
     },
   });
 }
@@ -50,7 +53,8 @@ export const getSyncHealth = cache(async (): Promise<SyncHealth> => {
   const [last, lastSuccess] = await Promise.all([
     db.syncRun.findFirst({ orderBy: { startedAt: "desc" }, select: { status: true, startedAt: true, finishedAt: true } }),
     db.syncRun.findFirst({
-      where: { status: "success" },
+      // Reconciliation searches by travel date, so only last-action runs count as "synced".
+      where: { status: "success", kind: { not: "reconcile" } },
       orderBy: { startedAt: "desc" },
       select: { finishedAt: true, startedAt: true },
     }),

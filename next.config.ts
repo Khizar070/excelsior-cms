@@ -2,6 +2,16 @@ import type { NextConfig } from "next";
 
 const isDev = process.env.NODE_ENV === "development";
 
+// Sentry is off unless SENTRY_DSN is set. The browser needs the DSN at build time and its ingest
+// host must be allowed in connect-src. A DSN is not a secret (it only allows sending events).
+const sentryDsn = process.env.SENTRY_DSN ?? "";
+let sentryOrigin = "";
+try {
+  sentryOrigin = sentryDsn ? new URL(sentryDsn).origin : "";
+} catch {
+  sentryOrigin = "";
+}
+
 // Content-Security-Policy (docs/06-security.md). Static, not nonce-based: nonces force every page
 // to render dynamically and are incompatible with the Cache Components static shell. Next.js needs
 // inline scripts for hydration data, hence 'unsafe-inline' for scripts; everything else is locked
@@ -12,7 +22,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  `connect-src 'self'${isDev ? " ws: wss:" : ""}`,
+  `connect-src 'self'${sentryOrigin ? ` ${sentryOrigin}` : ""}${isDev ? " ws: wss:" : ""}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -38,6 +48,7 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  env: { NEXT_PUBLIC_SENTRY_DSN: sentryOrigin ? sentryDsn : "" },
   turbopack: {
     rules: {
       "*.css": {

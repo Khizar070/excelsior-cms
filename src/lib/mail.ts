@@ -1,4 +1,5 @@
 import nodemailer from "nodemailer";
+import { getSetting, SettingKey } from "@/lib/settings";
 
 // Outgoing alert emails over SMTP (Hostinger mailbox). Configured only through env vars.
 // When SMTP_HOST is not set: skip quietly in development, warn in production.
@@ -25,21 +26,35 @@ function getTransport() {
   return transport;
 }
 
+/** Default when neither Settings nor ALERT_EMAIL_TO names a recipient (01-scope-and-decisions.md). */
+export const DEFAULT_ALERT_EMAIL = "info@excelsiorcarslondon.co.uk";
+
+/** Where alerts go: the address saved in Settings, else ALERT_EMAIL_TO, else the default. */
+export async function alertRecipient(): Promise<string> {
+  let saved: string | null = null;
+  try {
+    saved = await getSetting(SettingKey.alertEmailTo);
+  } catch {
+    // DB unavailable: fall back to the environment.
+  }
+  return saved || process.env.ALERT_EMAIL_TO || DEFAULT_ALERT_EMAIL;
+}
+
 export interface AlertMail {
   subject: string;
   text: string;
 }
 
-/** Send an alert to ALERT_EMAIL_TO. Returns false when skipped. Never throws. */
+/** Send an alert to the alert recipient (see alertRecipient). Returns false when skipped. Never throws. */
 export async function sendAlert(mail: AlertMail): Promise<boolean> {
   if (!isMailConfigured()) {
     if (process.env.NODE_ENV === "production") console.warn("[mail] SMTP is not configured; alert not sent");
     return false;
   }
-  const to = process.env.ALERT_EMAIL_TO;
+  const to = await alertRecipient();
   const from = process.env.ALERT_EMAIL_FROM || process.env.SMTP_USER;
-  if (!to || !from) {
-    console.warn("[mail] ALERT_EMAIL_TO / ALERT_EMAIL_FROM not set; alert not sent");
+  if (!from) {
+    console.warn("[mail] ALERT_EMAIL_FROM not set; alert not sent");
     return false;
   }
   try {

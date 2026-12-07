@@ -8,7 +8,15 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { syncNowAction } from "./actions";
 
-export function SyncNowButton({ className, iconOnly = false }: { className?: string; iconOnly?: boolean }) {
+export function SyncNowButton({
+  className,
+  iconOnly = false,
+  label = "Sync now",
+}: {
+  className?: string;
+  iconOnly?: boolean;
+  label?: string;
+}) {
   const [pending, startTransition] = useTransition();
   const router = useRouter();
 
@@ -28,11 +36,11 @@ export function SyncNowButton({ className, iconOnly = false }: { className?: str
       className={cn("min-h-11", iconOnly ? "size-11" : "", className)}
       onClick={run}
       disabled={pending}
-      aria-label={iconOnly ? "Sync now" : undefined}
+      aria-label={iconOnly ? label : undefined}
       aria-busy={pending}
     >
       <RefreshCw className={cn("size-4", pending && "animate-spin")} aria-hidden />
-      {!iconOnly && (pending ? "Syncing…" : "Sync now")}
+      {!iconOnly && (pending ? "Syncing…" : label)}
     </Button>
   );
 }

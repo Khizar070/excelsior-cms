@@ -3,12 +3,13 @@
 // Hourly: search last-action from (last successful run - SYNC_OVERLAP_HOURS) to now, follow `more`,
 // GET each booking whose last action is newer than ours, compare the raw hash, save changes.
 // Initial load: same, from HTX_CONTRACT_START in monthly windows.
+// Reconciliation (daily): arrivals, departures and tailormade transfers for the next 72 hours.
 // A DB lock row stops overlapping runs. Every run writes a sync_runs row.
 // Acknowledgement is never done here: pending bookings wait for an admin.
 
 import { acquireLock, type JobLock } from "@/lib/job-lock";
 import { getDateSetting, setSetting, SettingKey } from "@/lib/settings";
-import { formatNaiveUtc } from "@/lib/time";
+import { formatNaiveUtc, wallClock } from "@/lib/time";
 import { finishSyncRun, startSyncRun, type SyncIssue, type SyncRunResult } from "@/modules/audit/sync-runs";
 import { ensurePartner, getStoredState, saveBooking } from "@/modules/bookings/repo";
 import { createHtxClient, errorCategory, isMockMode, type HtxClient } from "./client";
@@ -24,7 +25,18 @@ const DEFAULT_OVERLAP_HOURS = 2;
 /** First hourly run with no previous success looks back this far. */
 const FIRST_RUN_LOOKBACK_HOURS = 24;
 
-export type JobKind = "sync" | "initial-load";
+export type JobKind = "sync" | "initial-load" | "reconcile";
+
+const RUN_KIND = { sync: "sync", "initial-load": "initial_load", reconcile: "reconcile" } as const;
+
+/** Which search endpoint a window is read from. Travel-date searches take UK local times. */
+export type SearchKind = "lastaction" | "arrivals" | "departures" | "tailormade";
+
+/** How far ahead the daily reconciliation looks, and how far back (to cover jobs happening now). */
+export const RECONCILE_AHEAD_HOURS = 72;
+const RECONCILE_BEHIND_HOURS = 2;
+/** At most this many changed refs are kept on a sync_runs row. */
+const MAX_CHANGED_REFS = 500;
 
 export interface Window {
   from: Date;
@@ -77,6 +89,18 @@ export function monthlyWindows(start: Date, end: Date): Window[] {
 }
 
 /** HTX_CONTRACT_START as a UTC date. Throws if missing or malformed. */
+/**
+ * Reconciliation window in UK local wall-clock time (travel-date searches are "in the local
+ * timezone of the transfer"): from 2 hours ago to 72 hours ahead.
+ */
+export function reconcileWindow(now: Date, timeZone = "Europe/London"): Window {
+  const local = wallClock(now, timeZone).getTime();
+  return {
+    from: new Date(local - RECONCILE_BEHIND_HOURS * 3_600_000),
+    to: new Date(local + RECONCILE_AHEAD_HOURS * 3_600_000),
+  };
+}
+
 export function contractStart(value = process.env.HTX_CONTRACT_START): Date {
   if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     throw new Error("HTX_CONTRACT_START must be set as YYYY-MM-DD");
@@ -97,6 +121,7 @@ interface Ctx {
   pages: number;
   seen: number;
   changed: number;
+  changedRefs: string[];
   errors: SyncIssue[];
   warnings: Set<string>;
 }
@@ -123,24 +148,42 @@ function describe(err: unknown): { category: string; message: string } {
 
 // ───────────────────────── Steps ─────────────────────────
 
-async function syncWindow(ctx: Ctx, w: Window) {
+/** One page of a search. Each endpoint is named literally so the generated types apply. */
+function searchPage(client: HtxClient, kind: SearchKind, path: { dateFrom: string; dateTo: string; pageNumber: number }) {
+  const params = { params: { path } };
+  switch (kind) {
+    case "lastaction":
+      return client.GET("/bookings/search/since/{dateFrom}/until/{dateTo}/page/{pageNumber}", params);
+    case "arrivals":
+      return client.GET("/bookings/search/arrivals/since/{dateFrom}/until/{dateTo}/page/{pageNumber}", params);
+    case "departures":
+      return client.GET("/bookings/search/departures/since/{dateFrom}/until/{dateTo}/page/{pageNumber}", params);
+    case "tailormade":
+      return client.GET("/bookings/search/tailormade/since/{dateFrom}/until/{dateTo}/page/{pageNumber}", params);
+  }
+}
+
+async function syncWindow(ctx: Ctx, w: Window, kind: SearchKind = "lastaction") {
   const dateFrom = formatNaiveUtc(w.from);
   const dateTo = formatNaiveUtc(w.to);
+  const label = kind === "lastaction" ? "Search" : `Search ${kind}`;
 
   for (let page = 1; page <= MAX_PAGES_PER_WINDOW; ) {
     await heartbeat(ctx);
-    const { data, response } = await ctx.client.GET(
-      "/bookings/search/since/{dateFrom}/until/{dateTo}/page/{pageNumber}",
-      { params: { path: { dateFrom, dateTo, pageNumber: page } } },
-    );
+    const { data, response } = await searchPage(ctx.client, kind, { dateFrom, dateTo, pageNumber: page });
     ctx.pages++;
 
     if (!response.ok) {
       const category = await errorCategory(response);
+      // A tailormade search that is not enabled for this supplier should not fail the reconciliation.
+      if (kind === "tailormade" && response.status !== 401 && response.status !== 429 && response.status < 500) {
+        ctx.warnings.add(`${label} ${dateFrom}..${dateTo} returned HTTP ${response.status} (${category ?? "error"}); skipped`);
+        return;
+      }
       throw new AbortRun({
         stage: "search",
         category: category ?? `http_${response.status}`,
-        message: `Search ${dateFrom}..${dateTo} page ${page} returned HTTP ${response.status}`,
+        message: `${label} ${dateFrom}..${dateTo} page ${page} returned HTTP ${response.status}`,
       });
     }
     if (response.status === 204) return;
@@ -173,7 +216,7 @@ async function syncWindow(ctx: Ctx, w: Window) {
     if (result.nextPage === null || result.nextPage <= page) return;
     page = result.nextPage;
   }
-  ctx.warnings.add(`Stopped after ${MAX_PAGES_PER_WINDOW} pages for ${dateFrom}..${dateTo}`);
+  ctx.warnings.add(`Stopped after ${MAX_PAGES_PER_WINDOW} pages for ${label.toLowerCase()} ${dateFrom}..${dateTo}`);
 }
 
 async function syncBooking(ctx: Ctx, requestedRef: string, lastActionUtc: Date | null) {
@@ -228,7 +271,10 @@ async function syncBooking(ctx: Ctx, requestedRef: string, lastActionUtc: Date |
     }
 
     const outcome = await saveBooking(ctx.partnerId, booking, { lastActionUtc, notes });
-    if (outcome !== "unchanged") ctx.changed++;
+    if (outcome !== "unchanged") {
+      ctx.changed++;
+      if (ctx.changedRefs.length < MAX_CHANGED_REFS) ctx.changedRefs.push(booking.ref);
+    }
   } catch (err) {
     if (err instanceof AbortRun) throw err;
     ctx.errors.push({ ref: requestedRef, stage: "save", ...describe(err) });
@@ -237,18 +283,18 @@ async function syncBooking(ctx: Ctx, requestedRef: string, lastActionUtc: Date |
 
 // ───────────────────────── Jobs ─────────────────────────
 
-async function runJob(
-  kind: JobKind,
-  windows: Window[],
-  span: Window,
-  client: HtxClient,
-): Promise<SyncOutcome> {
+interface Step {
+  search: SearchKind;
+  window: Window;
+}
+
+async function runJob(kind: JobKind, steps: Step[], span: Window, client: HtxClient): Promise<SyncOutcome> {
   const lock = await acquireLock(SettingKey.syncLock, kind);
   if (!lock) return { status: "locked" };
 
   try {
     const partner = await ensurePartner(PARTNER_CODE, PARTNER_NAME);
-    const run = await startSyncRun(span.from, span.to);
+    const run = await startSyncRun(RUN_KIND[kind], span.from, span.to);
     const ctx: Ctx = {
       client,
       partnerId: partner.id,
@@ -258,13 +304,14 @@ async function runJob(
       pages: 0,
       seen: 0,
       changed: 0,
+      changedRefs: [],
       errors: [],
       warnings: new Set(),
     };
 
     let aborted = false;
     try {
-      for (const w of windows) await syncWindow(ctx, w);
+      for (const step of steps) await syncWindow(ctx, step.window, step.search);
     } catch (err) {
       aborted = true;
       ctx.errors.push(err instanceof AbortRun ? err.issue : { stage: "run", ...describe(err) });
@@ -275,13 +322,15 @@ async function runJob(
       pages: ctx.pages,
       bookingsSeen: ctx.seen,
       bookingsChanged: ctx.changed,
+      changedRefs: ctx.changedRefs,
       errors: ctx.errors.slice(0, 200),
       warnings: [...ctx.warnings],
     };
     await finishSyncRun(run.id, result);
 
-    // Only a clean run moves the window forward; otherwise the next run repeats it (upserts are idempotent).
-    if (result.status === "success") await setSetting(SettingKey.lastSuccessfulSyncAt, span.to.toISOString());
+    // Only a clean last-action run moves the window forward; otherwise the next run repeats it
+    // (upserts are idempotent). Reconciliation searches by travel date, so it never moves it.
+    if (result.status === "success" && kind !== "reconcile") await setSetting(SettingKey.lastSuccessfulSyncAt, span.to.toISOString());
 
     console.info(
       `[htx ${kind}] run ${run.id} ${result.status}: pages=${result.pages} seen=${result.bookingsSeen} changed=${result.bookingsChanged} errors=${result.errors.length}`,
@@ -302,12 +351,24 @@ export async function runSync(opts: RunOptions = {}): Promise<SyncOutcome> {
   const now = opts.now ?? new Date();
   const last = await getDateSetting(SettingKey.lastSuccessfulSyncAt);
   const window = hourlyWindow(last, now);
-  return runJob("sync", [window], window, opts.client ?? createHtxClient());
+  return runJob("sync", [{ search: "lastaction", window }], window, opts.client ?? createHtxClient());
 }
 
 /** Initial load from HTX_CONTRACT_START to now in monthly windows. */
 export async function runInitialLoad(opts: RunOptions = {}): Promise<SyncOutcome> {
   const now = opts.now ?? new Date();
   const start = contractStart();
-  return runJob("initial-load", monthlyWindows(start, now), { from: start, to: now }, opts.client ?? createHtxClient());
+  const steps = monthlyWindows(start, now).map((window): Step => ({ search: "lastaction", window }));
+  return runJob("initial-load", steps, { from: start, to: now }, opts.client ?? createHtxClient());
+}
+
+/**
+ * Daily reconciliation: arrivals, departures and tailormade transfers travelling in the next
+ * 72 hours, to catch anything the last-action sync missed. Same per-booking handling (skip when
+ * not newer, save only when the payload changed). The window is UK local time.
+ */
+export async function runReconcile(opts: RunOptions = {}): Promise<SyncOutcome> {
+  const window = reconcileWindow(opts.now ?? new Date());
+  const steps: Step[] = (["arrivals", "departures", "tailormade"] as const).map((search) => ({ search, window }));
+  return runJob("reconcile", steps, window, opts.client ?? createHtxClient());
 }

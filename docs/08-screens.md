@@ -118,6 +118,7 @@ Purpose: plan and print a day.
 - Run detail: errors and warnings returned by HolidayTaxis, list of refs changed.
 - "Run sync now" button (also in the top bar).
 - Second tab: API calls (method, path, status, duration, error category). No personal data shown here.
+- Built (task 07): `/sync` (runs, 50 per page, newest first, `?page=`), `/sync?tab=calls` (API calls, "Show errors only" = `&errors=1`: no answer, HTTP 400+ or an error category), `/sync/[id]` (summary, errors with ref links, warnings, refs changed, not-found page). Cards below `md`, table from `md`; failed runs and calls have a red tint; the window column appears from `xl`. Reconciliation windows are shown as UK local travel times, the others as UK time of the UTC instants. Errors make the card text red; warnings alone stay muted.
 
 ## 10. Settings `/settings`
 
@@ -126,3 +127,4 @@ Purpose: plan and print a day.
 - Appearance: theme Light / Dark / System.
 - Integration (read-only): environment (Staging / Production), API version, last successful sync, server outbound IP (helps with whitelisting).
 - Alerts: email address for alerts (default info@excelsiorcarslondon.co.uk).
+- Built (task 07): two columns from `lg`, one below. Profile (changing the email needs the current password); password change (current + new + repeat, then every session ends and the browser goes to `/login`); appearance (Light / Dark / System, stored in the browser); two-factor setup in a Dialog (Drawer below `lg`): QR code plus the key as text, first code turns it on, the 10 recovery codes are shown once with a copy button; "New recovery codes" and "Turn off" (password + code) accept an app code or a recovery code; session facts and "Sign out on every device"; alert address with "Send a test email"; integration facts (environment, API version, last successful sync, outbound IP from api.ipify.org cached 6 h, and whether the job secret, SMTP and Sentry are set; never their values). Every security change emails the alert address.

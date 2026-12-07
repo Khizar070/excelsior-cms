@@ -53,3 +53,9 @@ Schema: `prisma/schema.prisma`, migration `prisma/migrations/*_init`.
 - "Confirmed" (nothing to resend) = `sent_at` set, `http_status` 200, and neither the driver nor the vehicle `updated_at` is later than `sent_at`.
 - Every call writes an `allocation` or `deallocation` booking event: payload {journey, vehicleIdentifier, driverId, driverName, vehicleId, registration, sentToPartner}, result as for `status_ack`. No passenger data.
 - Drivers and vehicles with any allocation (active or ended) can only be deactivated; unused ones can be deleted. Inactive ones cannot be picked for new assignments.
+
+## Jobs and retention (migration `task07_jobs`, 8 Dec 2026)
+
+- **sync_runs.kind** (`sync` / `initial_load` / `reconcile`, default `sync`) and **sync_runs.changed_refs_json** (up to 500 refs saved as new or changed in the run).
+- **bookings.anonymised_at**: set by the retention job when passenger data was removed (see 05-sync-and-jobs.md).
+- New `settings` keys: `retention_lock`, `alert_email_to` (Settings, overrides `ALERT_EMAIL_TO`), `alert_state` (JSON: when each alert was last sent and for which refs).

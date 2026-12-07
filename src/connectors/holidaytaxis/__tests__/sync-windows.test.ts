@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contractStart, hourlyWindow, monthlyWindows } from "../sync";
+import { contractStart, hourlyWindow, monthlyWindows, reconcileWindow } from "../sync";
 
 const d = (s: string) => new Date(s);
 
@@ -38,5 +38,20 @@ describe("contractStart", () => {
   it("rejects missing or malformed values", () => {
     expect(() => contractStart(undefined)).toThrow();
     expect(() => contractStart("01/11/2026")).toThrow();
+  });
+});
+
+describe("reconcileWindow", () => {
+  it("covers 2 hours back to 72 hours ahead in UK local time (BST)", () => {
+    // 09:00 UTC in July = 10:00 BST
+    const w = reconcileWindow(d("2026-07-01T09:00:00Z"));
+    expect(w.from).toEqual(d("2026-07-01T08:00:00Z")); // 08:00 local, wall-clock convention
+    expect(w.to).toEqual(d("2026-07-04T10:00:00Z")); // 10:00 local three days later
+  });
+
+  it("equals UTC in winter (GMT)", () => {
+    const w = reconcileWindow(d("2026-12-08T09:00:00Z"));
+    expect(w.from).toEqual(d("2026-12-08T07:00:00Z"));
+    expect(w.to).toEqual(d("2026-12-11T09:00:00Z"));
   });
 });

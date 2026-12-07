@@ -25,3 +25,7 @@
 
 ### Production go-live
 - Switch env vars, run the initial load, compare with the HolidayTaxis supplier view if available, watch the first three hourly runs, run the security checklist in 06-security.md.
+
+### Jobs without the web server (task 07)
+- With the mock running: `HTX_USE_MOCK=true npm run job -- sync` (or `reconcile`, `retention`, `alerts`, `initial-load` with `HTX_CONTRACT_START` set). Each prints the result and the alerts that are active. Lock conflicts exit with code 3.
+- Staging additions: run `reconcile` and check tailormade is either searched or reported as a warning; stop staging access (wrong key) twice within 3 hours and confirm the "repeated 401" and "sync failed" emails arrive once, not every hour; leave a PCON booking travelling tomorrow unaccepted and confirm the 24-hour email lists its ref only.

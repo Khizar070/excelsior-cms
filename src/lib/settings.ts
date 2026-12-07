@@ -4,6 +4,11 @@ import { db } from "@/lib/db";
 export const SettingKey = {
   lastSuccessfulSyncAt: "last_successful_sync_at",
   syncLock: "sync_lock",
+  retentionLock: "retention_lock",
+  /** Alert recipient chosen in Settings; overrides ALERT_EMAIL_TO. */
+  alertEmailTo: "alert_email_to",
+  /** JSON: when each alert was last sent and for what (see modules/alerts). */
+  alertState: "alert_state",
 } as const;
 
 export async function getSetting(key: string): Promise<string | null> {

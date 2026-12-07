@@ -1,9 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { signOut } from "@/auth";
 import { runSync } from "@/connectors/holidaytaxis/sync";
 import { requireUser } from "@/lib/auth/session";
+import { checkAlerts } from "@/modules/alerts/alerts";
 
 export interface SyncNowResult {
   ok: boolean;
@@ -16,6 +18,7 @@ export async function syncNowAction(): Promise<SyncNowResult> {
   try {
     const outcome = await runSync();
     revalidatePath("/", "layout");
+    after(() => checkAlerts());
     switch (outcome.status) {
       case "locked":
         return { ok: false, message: "A sync is already running. Try again in a minute." };

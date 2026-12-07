@@ -65,7 +65,7 @@ export async function getDashboard(now = new Date()): Promise<DashboardData> {
       orderBy: { startedAt: "desc" },
       select: { startedAt: true, finishedAt: true, status: true, bookingsChanged: true, bookingsSeen: true },
     }),
-    db.syncRun.findFirst({ where: { status: "success" }, orderBy: { startedAt: "desc" }, select: { startedAt: true, finishedAt: true } }),
+    db.syncRun.findFirst({ where: { status: "success", kind: { not: "reconcile" } }, orderBy: { startedAt: "desc" }, select: { startedAt: true, finishedAt: true } }),
   ]);
 
   const urgentList = pending.filter((p) => travelsWithin(p.firstPickupAt, nowLocal));

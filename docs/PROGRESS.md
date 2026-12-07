@@ -2,6 +2,35 @@
 
 Task prompts live in `docs/prompts/`. Newest first.
 
+## Task 07: Sync log, settings, jobs and go-live readiness (8 Dec 2026), done
+
+**Built**
+- Sync log `/sync`: runs (kind, started, duration, window, pages, seen, changed, result; failed runs tinted), run detail `/sync/[id]` (errors with ref links, warnings, refs changed), "Run sync now", API calls tab with "Show errors only". Cards below `md`, tables from `md`, skeleton, empty and not-found states.
+- Settings `/settings`: profile, change password (ends every session), 2FA setup (QR, key as text, verify, 10 recovery codes shown once, new codes, turn off), session info and "Sign out on every device", theme, alert address with a test email, read-only integration facts including the server's outbound IP.
+- Jobs: `POST /api/jobs/reconcile` (arrivals, departures and tailormade, 2 h back to 72 h ahead, UK local) and `POST /api/jobs/retention` (anonymise passenger data after `DATA_RETENTION_MONTHS`, delete their versions, prune old versions to the latest two, purge api_calls > 90 days and old sync_runs). Alerts after every job and "Sync now": sync failed, no success in 3 h, 2+ HTTP 401 in 3 h, pending within 24 h; repeated at most every 6 h, at once for a new pending ref.
+- `npm run job -- <sync|initial-load|reconcile|retention|alerts>` and `npm run job:initial-load` (`scripts/run-job.ts`): the task 02 note about the initial load timing out behind the Hostinger proxy is solved by running it over SSH.
+- Sentry server and browser, loaded only when `SENTRY_DSN` is set, with PII scrubbing (`lib/sentry-scrub.ts`).
+- Migration `task07_jobs`: `sync_runs.kind`, `sync_runs.changed_refs_json`, `bookings.anonymised_at`.
+- Deployment checklist for Hostinger in 10-deployment.md; pre-go-live checklist status and dependency audit in 06-security.md.
+
+**Bug found and fixed during the task**
+- The production build failed: the Settings form schema imported the password module, which pulled the argon2 native binding into the browser bundle. Length rules moved to `lib/auth/password-rules.ts`.
+- Mobile sync-run cards showed warnings in red like errors; only errors are red now.
+
+**Verified**
+- 147 unit tests (20 new: alert rules, Sentry scrubbing, retention cut-offs and months, reconciliation window in BST and GMT). Lint, type-check and production build pass.
+- Against the Prism mock from the CLI: sync, initial load (Oct 2026 to now), reconcile (3 searches), retention, bad job name (usage, exit 2). Retention on the local DB with a throwaway booking dated 2024 (passenger fields, raw JSON, notes, versions, reconfirm body cleared; route, city and status kept; second run changed nothing) and a kept booking with 4 old versions (2 deleted, latest 2 kept). Both test bookings deleted.
+- Production build (`next start`, port 3123, mock): job routes 401 without secret, with a wrong one and with the secret in the query string; sync, reconcile and retention 200 with alerts in the response; a second job during a run got 409; `/sync` without a session redirects to login; security headers present.
+- Browser (Edge headless over DevTools protocol, throwaway admin): `/sync`, API calls, run detail and Settings at 360 and 1440 px in light and dark, no horizontal scroll and no console errors; errors-only filter; unknown run id shows the not-found page; 2FA set up end to end with a real TOTP code (10 recovery codes, panel shows "On"); Turn off drawer at 360 px dark. Throwaway admin deleted; mock, server and browser stopped.
+
+**Not done / notes**
+- No alert or login email was actually sent: SMTP is not configured locally. Use "Send a test email" once SMTP is set.
+- Password change, profile email change and "Sign out on every device" were type-checked and reviewed but not clicked through in the browser (they end the session the test was using).
+- gitleaks is not installed; a pattern scan of the git history was clean. Run gitleaks before go-live.
+- `npm audit`: 6 high findings (nodemailer, effect via Prisma CLI), not reachable in our usage, each needs a major upgrade; details in 06-security.md.
+- Alerts only fire when a job or "Sync now" runs; if every cron job stops, nothing is emailed (chip still turns red).
+- The local `alert_state` setting holds the dev alert state; harmless.
+
 ## Task 06 review follow-up (8 Dec 2026), done
 
 An independent review (code only, no prior context) found task 06 substantially complete: 37 of 41 checks done, 3 partly done, none missing, plus some risks. Fixed:

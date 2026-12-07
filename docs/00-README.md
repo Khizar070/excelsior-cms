@@ -18,5 +18,8 @@ Read only the files the current task needs.
 | `09-testing.md` | Writing tests, mock server, staging checklist |
 | `10-deployment.md` | Hostinger setup, cron, IP, VPS move |
 | `11-plan-and-open-questions.md` | Schedule, unanswered questions, phase 2 |
+| `PROGRESS.md` | What each task built and how it was verified |
+| `CHANGELOG.md` | Every change, fix and decision, newest first. Add an entry for each change |
+| `FINAL-REPORT.md` | v1 summary: what was built, testing, bugs, decisions, staging checks, go-live checklist |
 
 Project rules for AI coding agents are in `/CLAUDE.md` at the repo root.

@@ -38,6 +38,12 @@ The portal holds personal data of HolidayTaxis customers (names, phone numbers, 
 - **Login alert:** every successful login emails `ALERT_EMAIL_TO` with time (UK), IP, browser and whether 2FA was used. Skipped quietly when SMTP is not configured (a warning is logged in production).
 - **CSP:** set statically in `next.config.ts`. `script-src` needs `'unsafe-inline'` because Next's partial prerendering serves a static shell with inline bootstrap scripts, and a nonce would force every page to render dynamically. Everything else is locked to `'self'`; `frame-ancestors 'none'`, `object-src 'none'`, `form-action 'self'`. HSTS 2 years with includeSubDomains. `upgrade-insecure-requests` is left out because HSTS and the host's https redirect already cover it.
 
+### Implementation notes (task 07, 8 Dec 2026)
+- **Settings:** changing the sign-in email needs the current password; changing the password needs the current one, then bumps `session_version` (every session ends, this one too). Turning 2FA off needs the password and a code (app or recovery). 2FA setup: the server creates the secret and hands it to the browser sealed (AES-GCM, 15-minute limit, bound to the user's email), so the browser cannot choose a secret; nothing is saved until a correct code is entered. "Sign out on every device" bumps `session_version`. Each of these emails the alert address.
+- **Sentry:** `src/instrumentation.ts` (server, `onRequestError`) and `src/instrumentation-client.ts` (browser) load `@sentry/nextjs` only when `SENTRY_DSN` is set; empty = nothing loaded. `next.config.ts` passes the DSN to the browser at build time and adds its origin to CSP `connect-src`. Options: `sendDefaultPii: false`, `tracesSampleRate: 0`, no replay. `lib/sentry-scrub.ts` (`beforeSend` / `beforeBreadcrumb`) removes user, extra data, cookies, bodies, headers (except user agent), query strings and stack-frame variables, drops click/input breadcrumbs, and replaces emails and phone numbers in messages with `[email]` / `[phone]`. Not wired: the Sentry build plugin (source maps upload); add `withSentryConfig` later if readable stack traces are needed.
+- **Retention:** built as specified, see 05-sync-and-jobs.md. Drivers who leave are still deactivated or deleted by hand.
+- **Alerts:** sync failure, stale sync, repeated 401s, pending within 24 h, plus every sign-in and security change; see 05-sync-and-jobs.md.
+
 ### Data minimisation and retention
 - Store only what the operation needs. Payment data never reaches us; do not add fields for it.
 - Logs (`api_calls`, Sentry, console) never contain the API key, passenger names, phone numbers or addresses. Log booking refs only. Scrub PII in Sentry (`sendDefaultPii: false` plus a beforeSend filter).
@@ -62,11 +68,19 @@ The portal holds personal data of HolidayTaxis customers (names, phone numbers, 
 5. Write down what happened and what changed.
 
 ### Pre-go-live security checklist
-- [ ] No secrets in the repo history (`gitleaks detect`)
-- [ ] Admin 2FA on; GitHub, Hostinger and mailbox 2FA on
-- [ ] All routes require login except `/login` and secret-protected jobs
-- [ ] Security headers present (check with securityheaders.com)
-- [ ] Logs and Sentry show refs only, no personal data
-- [ ] Backup restore tested
-- [ ] Retention job runs on staging data
-- [ ] `robots.txt` and `noindex` in place
+Status after task 07 (8 Dec 2026). Items marked "not done" need the live environment or the client.
+
+- [ ] No secrets in the repo history (`gitleaks detect`). **Partly done:** gitleaks is not installed on the dev machine. A pattern scan of the full history (API keys `htscon_…`, private keys, AWS/GitHub/Sentry tokens, `mysql://user:pass@`, `SECRET=`/`PASSWORD=` values) found nothing, and only `.env.example` was ever committed. Run `gitleaks detect` (or GitHub secret scanning) before go-live.
+- [ ] Admin 2FA on; GitHub, Hostinger and mailbox 2FA on. **Not done:** the 2FA setup screen exists and was tested; turning it on for the real admin and the three accounts is the client's step.
+- [x] All routes require login except `/login` and secret-protected jobs. **Done:** pages redirect to `/login`, APIs return 401; job routes return 401 without the header, with a wrong one and with the secret in the query string (checked on a production build).
+- [ ] Security headers present (check with securityheaders.com). **Partly done:** CSP, HSTS, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy and X-Robots-Tag confirmed on the production build; the securityheaders.com scan needs the live domain.
+- [ ] Logs and Sentry show refs only, no personal data. **Partly done:** server logs, `api_calls`, `sync_runs`, alert emails and job output carry refs, counts and categories only; the Sentry scrubber is unit-tested. Check the first real Sentry events once a DSN is set.
+- [ ] Backup restore tested. **Not done:** needs Hostinger backups.
+- [ ] Retention job runs on staging data. **Partly done:** run on the local database with a throwaway booking dated 2024 (anonymised, versions and notes removed, reconfirm body cleared, second run did nothing) and a kept booking (old versions pruned to the latest two). Run once on staging.
+- [x] `robots.txt` and `noindex` in place. **Done.**
+
+### Dependency audit (task 07, 8 Dec 2026)
+`npm audit --omit=dev` reports 6 high findings from 3 root packages. None is reachable in how the portal uses them; each needs a major upgrade, so they are left for a planned update before go-live:
+- **nodemailer ≤10.1.3** (also pulled in by `@auth/core` / `next-auth`): the `raw` message option and `resolveContent()` can bypass `disableFileAccess`. The portal only sends plain-text alerts it builds itself, with fixed from/to and no attachments, `raw` or user-supplied content; Auth.js's email provider is not used. Fix: nodemailer 10.6.4+ (major).
+- **effect ≤3.22.0** via `@prisma/config` / `prisma`: ReDoS in `Schema.TemplateLiteral`. Used only by the Prisma CLI config at build/migrate time, never with outside input. The suggested "fix" is a downgrade to Prisma 6.12; wait for a Prisma 7 release that bumps `effect`.
+Dev-only findings (eslint plugins, Prism) do not ship. Re-run `npm audit` before each release.
