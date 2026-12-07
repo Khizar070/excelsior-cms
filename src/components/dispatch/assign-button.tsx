@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { AssignModel } from "@/modules/dispatch/assign-model";
 import type { FleetOptions } from "@/modules/dispatch/fleet";
+import { sendState } from "@/modules/dispatch/status";
 import { AssignDialog } from "./assign-dialog";
 import { DriverPicker } from "./pickers";
 
@@ -38,7 +39,7 @@ export function AssignButton({ model, fleet, className, size = "default" }: { mo
  * Day sheet inline picker (desktop): choose a driver straight from the row, then confirm in the
  * assign dialog, which shows what will be sent. Multi-vehicle jobs open the dialog directly.
  */
-export function InlineDriverPicker({ model, fleet }: { model: AssignModel; fleet: FleetOptions }) {
+export function InlineDriverPicker({ model, fleet, jobLabel }: { model: AssignModel; fleet: FleetOptions; jobLabel: string }) {
   const [chosen, setChosen] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const cancelled = CANCELLED.includes(model.status);
@@ -56,6 +57,7 @@ export function InlineDriverPicker({ model, fleet }: { model: AssignModel; fleet
         id={`inline-${model.journeyId}`}
         drivers={fleet.drivers}
         value={current}
+        contextLabel={`Driver for ${jobLabel}`}
         onChange={(id) => {
           if (!id || id === current) return;
           setChosen(id);
@@ -63,7 +65,7 @@ export function InlineDriverPicker({ model, fleet }: { model: AssignModel; fleet
         }}
       />
       {assigned[0] && !assigned[0].confirmed ? (
-        <span className="text-xs text-muted-foreground">{assigned[0].sent ? "Needs sending again" : "Not sent yet"}</span>
+        <span className="text-xs text-muted-foreground first-letter:uppercase">{sendState(assigned[0]).label}</span>
       ) : null}
       {open ? (
         <AssignDialog

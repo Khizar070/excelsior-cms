@@ -49,7 +49,7 @@ Schema: `prisma/schema.prisma`, migration `prisma/migrations/*_init`.
 ## Allocations in use (task 06, no migration)
 
 - **allocations.vehicle_identifier**: `arr-N` / `dep-N` / `tai-N`, see 02-holidaytaxis-api.md 2.10a. Rows are never deleted when a driver changes: the old row gets `deallocated_at` and a new row is created, so the history keeps every identifier sent.
-- **sent_at** is set when HolidayTaxis answered 200 or 202 (it may hold that identifier, so a change needs a DELETE first). **http_status** and **response_json** (ok, category, errors, warnings) hold the last answer, also for failures. A draft ("Save without sending") has neither.
+- **sent_at** is set when HolidayTaxis answered 200 or 202, or did not answer at all (it may hold that identifier, so a change needs a DELETE first). **http_status** and **response_json** (ok, category, errors, warnings) hold the last answer, also for failures. A draft ("Save without sending") has neither.
 - "Confirmed" (nothing to resend) = `sent_at` set, `http_status` 200, and neither the driver nor the vehicle `updated_at` is later than `sent_at`.
 - Every call writes an `allocation` or `deallocation` booking event: payload {journey, vehicleIdentifier, driverId, driverName, vehicleId, registration, sentToPartner}, result as for `status_ack`. No passenger data.
 - Drivers and vehicles with any allocation (active or ended) can only be deactivated; unused ones can be deleted. Inactive ones cannot be picked for new assignments.

@@ -16,6 +16,7 @@ import { formatMoney, formatPax, formatSystem, formatTravel } from "@/lib/format
 import { getBookingDetail, getNotes, type BookingDetail } from "@/modules/bookings/detail";
 import { journeyAssignModels } from "@/modules/dispatch/assign-model";
 import { fleetOptions, type FleetOptions } from "@/modules/dispatch/fleet";
+import { sendState } from "@/modules/dispatch/status";
 import type { AssignModel } from "@/modules/dispatch/assign-model";
 import { BOOKING_TYPE_LABEL, JOURNEY_LABEL, dropoffPlace, pickupPlace, transportLine } from "@/modules/bookings/present";
 import { AddNote } from "./add-note";
@@ -311,9 +312,10 @@ function JourneyCard({ j, allocations, assign, fleet }: { j: Journey; allocation
                   </>
                 ) : null}
                 <span className="ml-1 font-mono text-xs text-muted-foreground">{a.vehicleIdentifier}</span>
-                {a.sentAt ? (a.httpStatus === 202 ? <span className="text-muted-foreground"> (sent, may not be used)</span> : null) : (
-                  <span className="text-muted-foreground"> ({a.httpStatus ? `send failed, HTTP ${a.httpStatus}` : "not sent yet"})</span>
-                )}
+                {(() => {
+                  const st = sendState({ sent: !!a.sentAt, confirmed: !!a.sentAt && a.httpStatus === 200, httpStatus: a.httpStatus });
+                  return st.needsSend ? <span className="text-muted-foreground"> ({st.label})</span> : null;
+                })()}
               </span>
             ))
           ) : (

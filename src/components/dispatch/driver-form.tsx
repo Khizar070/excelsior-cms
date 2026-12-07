@@ -183,6 +183,7 @@ export function DriverForm({
           autoComplete="off"
           className="font-mono"
           aria-invalid={!!errors.licenseNumber}
+          aria-describedby={errors.licenseNumber ? `${p}-licence-err` : undefined}
           {...register("licenseNumber")}
         />
         <FieldError id={`${p}-licence-err`} message={errors.licenseNumber?.message} />

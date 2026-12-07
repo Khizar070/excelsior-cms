@@ -81,3 +81,35 @@ describe("vehicle form", () => {
     expect(normaliseRegistration("  ab12   cde ")).toBe("AB12 CDE");
   });
 });
+
+describe("driver list phone search", () => {
+  it("matches national and 00 forms against stored E.164", async () => {
+    const { phoneSearchDigits } = await import("./phone");
+    expect(phoneSearchDigits("07700 900")).toEqual(["07700900", "447700900"]);
+    expect(phoneSearchDigits("0033 612")).toEqual(["0033612", "33612"]);
+    expect(phoneSearchDigits("+44 7700")).toEqual(["447700"]);
+    expect(phoneSearchDigits("ab")).toEqual([]);
+  });
+});
+
+describe("status helpers", () => {
+  it("counts vehicles needed and partial staffing", async () => {
+    const { needsDriver, requiredVehicles } = await import("./status");
+    expect(requiredVehicles("vehicle", 3)).toBe(3);
+    expect(requiredVehicles("passenger", 5)).toBe(1);
+    expect(needsDriver("vehicle", 3, 1)).toBe(true);
+    expect(needsDriver("vehicle", 3, 3)).toBe(false);
+    expect(needsDriver(null, null, 0)).toBe(true);
+  });
+
+  it("labels each send state", async () => {
+    const { sendState } = await import("./status");
+    expect(sendState({ sent: true, confirmed: true, httpStatus: 200 })).toEqual({ label: "sent to HolidayTaxis", needsSend: false });
+    expect(sendState({ sent: true, confirmed: false, httpStatus: 200 }).label).toMatch(/edited since sent/);
+    expect(sendState({ sent: true, confirmed: false, httpStatus: 202 }).label).toMatch(/202/);
+    expect(sendState({ sent: true, confirmed: false, httpStatus: 400 }).label).toBe("last send failed (HTTP 400), send again");
+    expect(sendState({ sent: true, confirmed: false, httpStatus: null }).label).toMatch(/no answer/);
+    expect(sendState({ sent: false, confirmed: false, httpStatus: 400 }).label).toBe("send failed (HTTP 400)");
+    expect(sendState({ sent: false, confirmed: false, httpStatus: null }).label).toBe("not sent yet");
+  });
+});

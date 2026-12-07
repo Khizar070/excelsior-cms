@@ -2,6 +2,7 @@
 // never deleted, so the history of who drove what stays intact.
 import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
+import { phoneSearchDigits } from "./phone";
 import { driverFormSchema, vehicleFormSchema, type DriverFormValues, type VehicleFormValues } from "./schemas";
 
 export type ActiveFilter = "active" | "inactive" | "all";
@@ -31,7 +32,6 @@ function contactMethods(v: unknown): string[] {
 
 export async function listDrivers(q: string, f: ActiveFilter) {
   const term = q.trim();
-  const digits = term.replace(/\D/g, "");
   const rows = await db.driver.findMany({
     where: {
       ...activeWhere(f),
@@ -40,7 +40,7 @@ export async function listDrivers(q: string, f: ActiveFilter) {
             OR: [
               { name: { contains: term } },
               { licenseNumber: { contains: term } },
-              ...(digits.length >= 3 ? [{ phoneE164: { contains: digits } }] : []),
+              ...phoneSearchDigits(term).map((d) => ({ phoneE164: { contains: d } })),
             ],
           }
         : {}),

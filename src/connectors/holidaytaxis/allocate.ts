@@ -1,10 +1,12 @@
 // Assign or remove drivers on one journey (manual admin action), executing the plan from assign-plan.ts.
 // DELETEs run first; a failed DELETE stops everything after it, so HolidayTaxis never holds two drivers
-// for one vehicle. A failed PUT keeps the allocation saved here (not sent) and reports the reason.
+// for one vehicle. A failed PUT keeps the allocation saved here (not sent) and reports the reason;
+// a PUT with no answer at all is treated as possibly received (sent_at set, not confirmed).
 // Every remote call is recorded in booking_events (allocation / deallocation) and on the allocation row.
 // Events store ids, the identifier, driver name and plate: no passenger data.
 
 import { db } from "@/lib/db";
+import { acquireLock } from "@/lib/job-lock";
 import { deleteDriverEvent, putDriverEvent, type HtxWriteResult } from "./actions";
 import { planAssignment, type CurrentAllocation, type DesiredRow, type PlanStep } from "./assign-plan";
 import { htx, type HtxClient } from "./client";
@@ -83,6 +85,13 @@ export async function usedIdentifiers(bookingId: string): Promise<string[]> {
   return rows.map((r) => r.vehicleIdentifier);
 }
 
+const CLAIM_TTL_MS = 2 * 60 * 1000;
+
+/**
+ * Assign, change or remove drivers on one journey. Runs under a short per-booking claim (a lock row
+ * in `settings`), because identifiers are numbered per booking: two tabs saving at once would
+ * otherwise plan from the same state and could both PUT the same new identifier.
+ */
 export async function assignJourney(input: AssignInput, client?: HtxClient): Promise<AssignResult> {
   const journey = await db.journey.findUnique({
     where: { id: input.journeyId },
@@ -91,8 +100,27 @@ export async function assignJourney(input: AssignInput, client?: HtxClient): Pro
   if (!journey || journey.bookingId !== input.bookingId) {
     return { ok: false, message: "This journey no longer exists. Refresh the page.", outcomes: [] };
   }
+  const claim = await acquireLock(`assign:${journey.bookingId}`, "assign-driver", CLAIM_TTL_MS);
+  if (!claim) {
+    return {
+      ok: false,
+      message: "Another driver change on this booking is being saved right now. Wait a moment, refresh and check before trying again.",
+      outcomes: [],
+    };
+  }
+  try {
+    return await runAssignment(input, journey, client);
+  } finally {
+    await claim.release().catch(() => {});
+  }
+}
+
+type JourneyRow = { id: string; kind: "arrival" | "departure" | "tailormade"; bookingId: string; booking: { partnerRef: string; status: string } };
+
+async function runAssignment(input: AssignInput, journey: JourneyRow, client?: HtxClient): Promise<AssignResult> {
   const ref = journey.booking.partnerRef;
 
+  // Planned inside the claim, so it sees what any earlier save left behind.
   const plan = planAssignment({
     kind: journey.kind,
     current: await loadJourneyAllocations(journey.id),
@@ -155,12 +183,13 @@ export async function assignJourney(input: AssignInput, client?: HtxClient): Pro
           },
         });
         const message = describeDriverEvent(result, "remove the driver");
+        // Earlier removals in this change already happened and are not undone.
+        const removed = outcomes.filter((o) => o.op === "delete" && o.ok).map((o) => o.vehicleIdentifier);
         outcomes.push({ vehicleIdentifier: s.vehicleIdentifier, op: "delete", remote: true, ok: false, httpStatus: result.httpStatus, message });
-        return {
-          ok: false,
-          message: `${message} The new driver was not sent; the current one stays assigned.`,
-          outcomes,
-        };
+        const tail = removed.length
+          ? ` Already removed before this failed: ${removed.join(", ")}, so ${removed.length === 1 ? "that vehicle has" : "those vehicles have"} no driver now. No new driver was sent; ${s.vehicleIdentifier} keeps its current driver.`
+          : " No new driver was sent; the current one stays assigned.";
+        return { ok: false, message: `${message}${tail}`, outcomes };
       }
     }
     await db.$transaction([
@@ -219,15 +248,13 @@ export async function assignJourney(input: AssignInput, client?: HtxClient): Pro
 
     const body = buildDriverEventBody({ ...driver, contactMethods }, vehicle);
     const result = await putDriverEvent(ref, s.vehicleIdentifier, body, http);
+    // sentAt marks that HolidayTaxis may hold this identifier: 200, 202, or no answer at all (the
+    // request may have arrived), so a later change DELETEs it first. Only a 200 counts as confirmed.
+    const mayHold = result.ok || maybeReceived(result);
     await db.$transaction([
       db.allocation.update({
         where: { id: allocation.id },
-        data: {
-          httpStatus: result.httpStatus,
-          responseJson: jsonResult(result),
-          // sentAt marks that HolidayTaxis may hold this identifier (200 or 202).
-          ...(result.ok ? { sentAt: new Date() } : {}),
-        },
+        data: { httpStatus: result.httpStatus, responseJson: jsonResult(result), ...(mayHold ? { sentAt: new Date() } : {}) },
       }),
       db.bookingEvent.create({
         data: { bookingId: journey.bookingId, type: "allocation", userId: input.userId, payload: { ...summary, sentToPartner: true }, result: jsonResult(result) },
@@ -245,9 +272,12 @@ export async function assignJourney(input: AssignInput, client?: HtxClient): Pro
 
   const failed = outcomes.filter((o) => !o.ok);
   if (failed.length) {
+    const unknown = failed.some((f) => f.httpStatus === null);
     return {
       ok: false,
-      message: `${failed.map((f) => f.message).join(" ")} The driver is saved here but HolidayTaxis does not have it.`,
+      message: `${failed.map((f) => f.message).join(" ")} ${
+        unknown ? "The driver is saved here; send again to make sure HolidayTaxis has it." : "The driver is saved here but HolidayTaxis does not have it."
+      }`,
       outcomes,
     };
   }
@@ -257,10 +287,10 @@ export async function assignJourney(input: AssignInput, client?: HtxClient): Pro
   const message = removedOnly
     ? `Driver removed from ${ref}${sent ? " and from HolidayTaxis" : ""}.`
     : `Driver assigned on ${ref}${sent ? " and sent to HolidayTaxis" : " (not sent to HolidayTaxis)"}.`;
-  return {
-    ok: true,
-    message,
-    warning: later ? later.message : null,
-    outcomes,
-  };
+  return { ok: true, message, warning: later ? later.message : null, outcomes };
+}
+
+/** No HTTP answer (network error or timeout): the request may still have reached HolidayTaxis. */
+function maybeReceived(r: HtxWriteResult): boolean {
+  return r.httpStatus === null && r.category === "network";
 }

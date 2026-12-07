@@ -139,7 +139,9 @@ export function describeDriverEvent(r: DriverEventOutcome, action: "send the dri
   if (r.ok) return "Sent to HolidayTaxis.";
   switch (r.category) {
     case "network":
-      return `Could not reach HolidayTaxis, so it could not ${action}. Try again.`;
+      return action === "send the driver"
+        ? "No answer from HolidayTaxis, so it may or may not have the driver."
+        : "No answer from HolidayTaxis, so the driver may not have been removed. Try again.";
     case "unauthorised":
       return "HolidayTaxis rejected our credentials (API key or server IP). Check the integration settings.";
     case "notfound":

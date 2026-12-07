@@ -102,7 +102,7 @@ Purpose: plan and print a day.
 - Summary: total jobs, unassigned, by vehicle type.
 - "Print" produces a clean black-and-white layout (print stylesheet), one line per job with flight numbers and phone numbers.
 - Mobile: grouped by hour, cards, inline assign opens the drawer.
-- Built (task 06): `/day?date=YYYY-MM-DD&unassigned=1`. Desktop rows have an inline driver picker; picking opens the assign window pre-filled, so nothing is sent without seeing it. Multi-vehicle jobs open the window directly. Print is A4 landscape with passenger and driver phone numbers; only pending and accepted bookings are jobs (cancellations are left out).
+- Built (task 06): `/day?date=YYYY-MM-DD&unassigned=1`. Desktop rows have an inline driver picker; picking opens the assign window pre-filled, so nothing is sent without seeing it. Multi-vehicle jobs open the window directly. A job counts as unassigned (filter and "Need a driver" count) until every vehicle has a driver; partly staffed jobs show "1 of 3 drivers". All extras show on screen, child seats highlighted. From `md` to `xl` the vehicle type sits under the passenger count ("Pax and vehicle"); from `xl` it has its own column. Print is A4 landscape with passenger and driver phone numbers; only pending and accepted bookings are jobs (cancellations are left out).
 
 ## 8. Drivers `/drivers` and Vehicles `/vehicles`
 

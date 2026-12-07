@@ -13,6 +13,7 @@ import { buildDriverEventBody } from "@/connectors/holidaytaxis/driver-events";
 import type { AssignModel } from "@/modules/dispatch/assign-model";
 import type { DriverOption, FleetOptions, VehicleOption } from "@/modules/dispatch/fleet";
 import { formatPhone } from "@/modules/dispatch/phone";
+import { sendState } from "@/modules/dispatch/status";
 import { CONTACT_LABEL, driverFormSchema, vehicleFormSchema, type ContactMethodValue } from "@/modules/dispatch/schemas";
 import { assignDriverAction } from "./actions";
 import { DriverForm, EMPTY_DRIVER } from "./driver-form";
@@ -120,6 +121,8 @@ function AssignDialogInner({
   const addsDriver = sendPlan.steps.some((s) => s.op === "put");
   const blockedByStatus = cancelled && addsDriver ? `Booking ${model.ref} is cancelled, so no driver can be assigned.` : null;
   const problems = [...new Set([...(blockedByStatus ? [blockedByStatus] : []), ...sendPlan.problems])];
+  // Why "Save without sending" is off while sending is possible (a disabled button cannot show a tooltip).
+  const saveBlocked = !problems.length && !sendPlan.empty && savePlan.problems.length > 0 ? savePlan.problems.join(" ") : null;
 
   const setRow = (i: number, patch: Partial<DesiredRow>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const chooseDriver = (i: number, driverId: string | null) => {
@@ -167,7 +170,7 @@ function AssignDialogInner({
         className="min-h-11 lg:min-h-9"
         onClick={() => submit(false)}
         disabled={busy || savePlan.empty || savePlan.problems.length > 0 || !!blockedByStatus}
-        title={savePlan.problems[0]}
+        aria-describedby={saveBlocked ? "assign-save-blocked" : undefined}
       >
         {sending === "save" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
         Save without sending
@@ -248,7 +251,7 @@ function AssignDialogInner({
                     <p className="text-xs text-muted-foreground">
                       Now: {cur.driverName ?? "No driver"}
                       {cur.registration ? ` · ${cur.registration}` : ""} ·{" "}
-                      {cur.confirmed ? "sent to HolidayTaxis" : cur.sent && cur.httpStatus === 200 ? "details edited since sent, send again" : cur.sent ? "sent, HolidayTaxis may not use it (202)" : cur.httpStatus ? `last send failed (HTTP ${cur.httpStatus})` : "not sent yet"}
+                      {sendState(cur).label}
                     </p>
                   ) : null}
                   <div className="grid gap-2.5 md:grid-cols-2">
@@ -302,6 +305,13 @@ function AssignDialogInner({
                 <li key={p}>{p}</li>
               ))}
             </ul>
+          ) : null}
+
+          {saveBlocked ? (
+            <p id="assign-save-blocked" className="flex items-start gap-1.5 text-sm text-muted-foreground">
+              <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+              <span>&ldquo;Save without sending&rdquo; is off: {saveBlocked}</span>
+            </p>
           ) : null}
 
           {!sendPlan.empty && !problems.length ? (

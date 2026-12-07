@@ -1,4 +1,4 @@
-import { Baby, CalendarCheck, ChevronLeft, ChevronRight, Filter, MapPinned, PlaneLanding, PlaneTakeoff } from "lucide-react";
+import { Baby, CalendarCheck, ChevronLeft, ChevronRight, Filter, MapPinned, Package, PlaneLanding, PlaneTakeoff } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -12,9 +12,10 @@ import { requireUser } from "@/lib/auth/session";
 import { formatPax, formatTravelTime } from "@/lib/format";
 import { addDays, dateInZone } from "@/lib/time";
 import { cn } from "@/lib/utils";
-import { dayJobs, isUnassigned, type DayJob } from "@/modules/dispatch/day";
+import { dayJobs, driversAssigned, isUnassigned, type DayJob } from "@/modules/dispatch/day";
 import { fleetOptions, type FleetOptions } from "@/modules/dispatch/fleet";
 import { formatPhone } from "@/modules/dispatch/phone";
+import { requiredVehicles, sendState } from "@/modules/dispatch/status";
 import { DatePicker, PrintButton } from "./day-controls";
 
 export const metadata: Metadata = { title: "Day sheet · Excelsior" };
@@ -101,7 +102,7 @@ async function Day({ searchParams }: { searchParams: PageProps<"/day">["searchPa
 
         <section aria-label="Summary" className="grid grid-cols-2 gap-2 md:grid-cols-[auto_auto_1fr]">
           <Stat label="Jobs" value={all.length} />
-          <Stat label="No driver" value={unassigned} alert={unassigned > 0} />
+          <Stat label="Need a driver" value={unassigned} alert={unassigned > 0} />
           <div className="col-span-2 flex min-w-0 flex-col gap-1 rounded-xl border bg-card p-3 md:col-span-1">
             <span className="text-xs text-muted-foreground">By vehicle type</span>
             {byVehicle.size ? (
@@ -139,7 +140,7 @@ async function Day({ searchParams }: { searchParams: PageProps<"/day">["searchPa
               <p className="max-w-md text-muted-foreground">
                 {all.length === 0
                   ? "No jobs on this day. Accepted and pending bookings with a pickup on this date appear here."
-                  : "Every job on this day has a driver."}
+                  : "Every job on this day has all its drivers."}
               </p>
             </CardContent>
           </Card>
@@ -173,11 +174,34 @@ function KindIcon({ kind, className }: { kind: DayJob["kind"]; className?: strin
   return <Icon className={cn("size-4 shrink-0", className)} aria-hidden />;
 }
 
-function ChildSeat() {
+/** Every optional extra; child, infant and booster seats highlighted with the child-seat icon. */
+function Extras({ j, className }: { j: DayJob; className?: string }) {
+  if (!j.extras.length) return null;
   return (
-    <span className="inline-flex items-center gap-1 text-xs font-semibold whitespace-nowrap text-status-new-foreground">
-      <Baby className="size-3.5" aria-hidden />
-      Child seat
+    <ul className={cn("flex flex-col gap-0.5 text-xs", className)} aria-label="Extras">
+      {j.extras.map((e, i) => (
+        <li key={i} className={cn("flex items-start gap-1", e.seat ? "font-semibold text-status-new-foreground" : "text-muted-foreground")}>
+          {e.seat ? <Baby className="mt-px size-3.5 shrink-0" aria-label="Child seat" /> : <Package className="mt-px size-3.5 shrink-0" aria-hidden />}
+          <span className="min-w-0 break-words">{e.text}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** "Daniel Okafor" / "1 of 3 drivers: Daniel Okafor" / No driver badge. */
+function DriversText({ j }: { j: DayJob }) {
+  const names = driverNames(j);
+  const need = requiredVehicles(j.assign.unitType, j.assign.unitCount);
+  if (!names.length) return <NoDriverBadge />;
+  const drafts = j.assign.current.filter((a) => a.driverId && sendState(a).needsSend);
+  return (
+    <span className="flex min-w-0 flex-col">
+      <span className="break-words">
+        {need > names.length ? <span className="font-semibold text-destructive">{`${names.length} of ${need} drivers: `}</span> : null}
+        {names.join(", ")}
+      </span>
+      {drafts.length ? <span className="text-xs text-muted-foreground first-letter:uppercase">{sendState(drafts[0]).label}</span> : null}
     </span>
   );
 }
@@ -207,7 +231,6 @@ function MobileList({ jobs, fleet }: { jobs: DayJob[]; fleet: FleetOptions }) {
           </h2>
           <ul className="flex flex-col gap-3">
             {list.map((j) => {
-              const names = driverNames(j);
               return (
                 <li key={j.journeyId} className="flex flex-col gap-2 rounded-xl border bg-card p-3.5 text-card-foreground">
                   <div className="flex items-center gap-2">
@@ -222,11 +245,13 @@ function MobileList({ jobs, fleet }: { jobs: DayJob[]; fleet: FleetOptions }) {
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
                     {j.transportNumber ? <span className="font-mono whitespace-nowrap">{j.transportNumber}</span> : null}
                     <span className="tabular-nums">{formatPax(j.adults, j.children, j.infants)}</span>
-                    {j.childSeat ? <ChildSeat /> : null}
                     <span className="min-w-0 break-words">{j.vehicleName ?? "Vehicle not given"}</span>
                   </div>
+                  <Extras j={j} />
                   <div className="flex items-center justify-between gap-2 border-t pt-2">
-                    <span className="min-w-0 text-sm break-words">{names.length ? names.join(", ") : <NoDriverBadge />}</span>
+                    <span className="min-w-0 text-sm">
+                      <DriversText j={j} />
+                    </span>
                     <AssignButton model={j.assign} fleet={fleet} size="sm" className="shrink-0" />
                   </div>
                 </li>
@@ -249,7 +274,9 @@ function DesktopTable({ jobs, fleet }: { jobs: DayJob[]; fleet: FleetOptions }) 
           <TableRow>
             <TableHead className="pl-4">Time</TableHead>
             <TableHead>Route</TableHead>
-            <TableHead>Pax</TableHead>
+            <TableHead>
+              Pax<span className="xl:hidden"> and vehicle</span>
+            </TableHead>
             <TableHead className="hidden xl:table-cell">Vehicle type</TableHead>
             <TableHead>Driver</TableHead>
             <TableHead className="pr-4">Status</TableHead>
@@ -267,7 +294,7 @@ function DesktopTable({ jobs, fleet }: { jobs: DayJob[]; fleet: FleetOptions }) 
                 </div>
                 <div className="text-xs text-muted-foreground">{j.assign.kindLabel}</div>
               </TableCell>
-              <TableCell className="min-w-48 whitespace-normal">
+              <TableCell className="min-w-44 whitespace-normal">
                 <div className="font-medium">{j.assign.from}</div>
                 <div className="text-muted-foreground">to {j.assign.to}</div>
                 <div className="mt-0.5 flex flex-wrap gap-x-2 text-xs text-muted-foreground">
@@ -275,17 +302,20 @@ function DesktopTable({ jobs, fleet }: { jobs: DayJob[]; fleet: FleetOptions }) 
                   {j.transport ? <span className="font-mono">{j.transport}</span> : null}
                 </div>
               </TableCell>
-              <TableCell className="tabular-nums">
-                {formatPax(j.adults, j.children, j.infants)}
-                {j.childSeat ? (
-                  <div>
-                    <ChildSeat />
-                  </div>
-                ) : null}
+              <TableCell className="max-w-56 min-w-32 whitespace-normal">
+                <span className="tabular-nums">{formatPax(j.adults, j.children, j.infants)}</span>
+                {/* Vehicle type sits here from md to xl, in its own column from xl. */}
+                <span className="block text-muted-foreground xl:hidden">{j.vehicleName ?? "Vehicle not given"}</span>
+                <Extras j={j} className="mt-1" />
               </TableCell>
-              <TableCell className="hidden whitespace-normal xl:table-cell">{j.vehicleName ?? "Not given"}</TableCell>
+              <TableCell className="hidden min-w-24 whitespace-normal xl:table-cell">{j.vehicleName ?? "Not given"}</TableCell>
               <TableCell>
-                <InlineDriverPicker model={j.assign} fleet={fleet} />
+                <InlineDriverPicker model={j.assign} fleet={fleet} jobLabel={`${formatTravelTime(j.pickupAt)} ${j.assign.kindLabel.toLowerCase()} ${j.ref}`} />
+                {driversAssigned(j) > 0 && isUnassigned(j) ? (
+                  <span className="mt-0.5 block text-xs font-semibold text-destructive">
+                    {driversAssigned(j)} of {requiredVehicles(j.assign.unitType, j.assign.unitCount)} drivers
+                  </span>
+                ) : null}
               </TableCell>
               <TableCell className="pr-4">
                 <StatusBadge status={j.status} />
@@ -341,7 +371,7 @@ function PrintSheet({ jobs, dayLabel, unassignedOnly, total, unassigned }: { job
                   <td className="pr-2 whitespace-nowrap tabular-nums">{formatPax(j.adults, j.children, j.infants)}</td>
                   <td className="pr-2">
                     {j.vehicleName ?? ""}
-                    {j.extras.length ? <span className="font-bold">{` · ${j.extras.join(", ")}`}</span> : null}
+                    {j.extras.length ? <span className="font-bold">{` · ${j.extras.map((e) => e.text).join(", ")}`}</span> : null}
                   </td>
                   <td className="pr-2">
                     {j.leadName ?? ""}
@@ -357,6 +387,9 @@ function PrintSheet({ jobs, dayLabel, unassignedOnly, total, unassigned }: { job
                           </span>
                         ))
                       : "NO DRIVER"}
+                    {drivers.length && isUnassigned(j) ? (
+                      <span className="block font-bold">{`NEEDS ${requiredVehicles(j.assign.unitType, j.assign.unitCount) - drivers.length} MORE`}</span>
+                    ) : null}
                   </td>
                 </tr>
               );

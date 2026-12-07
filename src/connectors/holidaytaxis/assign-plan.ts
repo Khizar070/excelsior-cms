@@ -10,6 +10,7 @@
 // - Changed row that HolidayTaxis never stored: replaced locally, keeping its identifier.
 // - All DELETEs run before any PUT.
 
+import { requiredVehicles } from "@/modules/dispatch/status";
 import { nextIdentifier, type JourneyKindValue } from "./driver-events";
 
 export interface CurrentAllocation {
@@ -113,6 +114,5 @@ export function planAssignment(input: {
 
 /** How many vehicle rows a journey gets: unitcount for vehicle bookings, else one. */
 export function vehicleSlots(unitType: string | null, unitCount: number | null, currentCount: number): number {
-  const units = unitType === "vehicle" && unitCount && unitCount > 1 ? Math.min(unitCount, 10) : 1;
-  return Math.max(units, currentCount, 1);
+  return Math.max(requiredVehicles(unitType, unitCount), currentCount, 1);
 }

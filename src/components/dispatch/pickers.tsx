@@ -23,10 +23,14 @@ function Picker<T extends { id: string }>({
   keywords,
   renderItem,
   renderValue,
+  itemName = (i) => i.id,
   disabled,
   clearLabel,
+  contextLabel,
 }: {
   id: string;
+  /** Without a visible <Label>: names the control with its context, e.g. "Driver for 20:45 arrival DEMO-100008" */
+  contextLabel?: string;
   label: string;
   placeholder: string;
   searchPlaceholder: string;
@@ -37,6 +41,7 @@ function Picker<T extends { id: string }>({
   keywords: (item: T) => string[];
   renderItem: (item: T) => React.ReactNode;
   renderValue: (item: T) => React.ReactNode;
+  itemName?: (item: T) => string;
   disabled?: boolean;
   clearLabel?: string;
 }) {
@@ -52,7 +57,7 @@ function Picker<T extends { id: string }>({
             variant="outline"
             role="combobox"
             aria-expanded={open}
-            aria-label={selected ? undefined : label}
+            aria-label={contextLabel ? `${contextLabel}: ${selected ? itemName(selected) : "none chosen"}` : selected ? undefined : label}
             disabled={disabled}
             className="h-auto min-h-11 w-full min-w-0 flex-1 justify-between px-3 py-1.5 text-left font-normal lg:min-h-9"
           >
@@ -104,6 +109,7 @@ export function DriverPicker(props: {
   onChange: (id: string | null) => void;
   disabled?: boolean;
   clearable?: boolean;
+  contextLabel?: string;
 }) {
   return (
     <Picker
@@ -116,6 +122,7 @@ export function DriverPicker(props: {
       clearLabel={props.clearable ? "Clear driver" : undefined}
       keywords={(d) => [d.name, d.phoneE164, d.phoneE164.replace(/^\+44/, "0"), d.licenseNumber ?? ""]}
       renderValue={(d) => d.name}
+      itemName={(d) => d.name}
       renderItem={(d) => (
         <span className="flex min-w-0 flex-col">
           <span className="truncate font-medium">{d.name}</span>
@@ -151,6 +158,7 @@ export function VehiclePicker(props: {
       clearLabel="Clear vehicle"
       keywords={(v) => [v.registration, v.registration.replace(/\s/g, ""), v.make ?? "", v.model ?? "", v.colour ?? "", v.description ?? ""]}
       renderValue={(v) => <span className="font-mono">{vehicleLabel(v)}</span>}
+      itemName={(v) => vehicleLabel(v)}
       renderItem={(v) => (
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex items-center gap-2">

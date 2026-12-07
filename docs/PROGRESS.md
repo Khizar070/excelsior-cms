@@ -2,6 +2,33 @@
 
 Task prompts live in `docs/prompts/`. Newest first.
 
+## Task 06 review follow-up (8 Dec 2026), done
+
+An independent review (code only, no prior context) found task 06 substantially complete: 37 of 41 checks done, 3 partly done, none missing, plus some risks. Fixed:
+
+**Partly done items**
+- #25 Day sheet: the vehicle type now shows from `md` (under the passenger count from `md` to `xl`, its own column from `xl`). Every optional extra shows on screen (child, infant and booster seats highlighted with the child-seat icon), not only in print.
+- #31 Confirmation: recorded in 07-design-system.md that the Assign driver window, which lists every call and body before sending, is the confirmation for driver events (no extra AlertDialog).
+- #39 Tests: `__tests__/allocate.test.ts` covers `assignJourney` with an in-memory DB, lock and HolidayTaxis stub: a failed DELETE sends no PUT; an unknown identifier counts as removed; 202 sets `sent_at` with a warning; a failed PUT keeps the allocation unsent; no answer counts as possibly received; cancelled booking, inactive driver and a held claim are refused; partial multi-vehicle DELETE failure; save without sending makes no call.
+
+**Risks fixed**
+- O1 Two saves at once: `assignJourney` now plans and sends under a per-booking claim (lock row `assign:<bookingId>`, 2 minutes, `lib/job-lock.ts`). A second save meanwhile is refused with a message.
+- O2 When an earlier DELETE of a multi-vehicle change succeeded and a later one failed, the message now names the vehicles that have no driver.
+- O3 Send-status labels come from one helper (`modules/dispatch/status.ts`) used by the window, day sheet and booking page; a failed resend now reads "last send failed (HTTP 400), send again" instead of "202".
+- O4 A job needs a driver until every vehicle has one: "Unassigned only", the "Need a driver" count, "1 of 3 drivers" on screen and "NEEDS N MORE" in print. Unsent or unconfirmed allocations show their state on mobile cards too.
+- O5 A PUT with no answer is treated as possibly received (`sent_at` set, not confirmed), so it is sent again and any change DELETEs it first.
+- O6 Driver list search finds `07700 900104` and `0033…` against stored E.164 numbers (`phoneSearchDigits`).
+- O8 Accessibility: the licence error is linked to its field; the day-sheet inline picker is named "Driver for 09:50 arrival DEMO-100004: Priya Shah"; the reason "Save without sending" is off is shown as text and linked to the button.
+
+**Verified**
+- 127 unit tests (13 new). Lint, type-check and production build pass.
+- Browser (Edge headless, production build, mock): day sheet at 360, 768, 1024 and 1440 px in light and dark, no page or table horizontal scroll; extras on screen; picker names; the "Save without sending is off" note after sending a driver and changing it; driver search by national number. Throwaway admin deleted and demo data re-seeded afterwards.
+
+**Known notes (not fixed)**
+- O7 The assign preview uses the driver and vehicle details loaded with the page; the server reloads them before sending, so an edit made in between is sent in its newer form.
+- O9 Design-system deviations kept: the day sheet uses the native date field instead of the shadcn calendar; the Drivers and Vehicles filters sit inline on mobile rather than in a Filters sheet; a printed row can wrap to two or three lines (passenger phone, several drivers).
+- O10 Deleting an unused driver or vehicle at the same moment it is being assigned could leave an allocation with no driver (`onDelete: SetNull`). Very unlikely; the check and delete are not atomic.
+
 ## Task 06: Drivers, vehicles, assign driver and day sheet (6 Dec 2026), done
 
 **Built**

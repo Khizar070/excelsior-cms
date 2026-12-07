@@ -36,3 +36,16 @@ export function formatPhone(e164: string): string {
   const uk = /^\+44(\d{4})(\d{6})$/.exec(e164);
   return uk ? `+44 ${uk[1]} ${uk[2]}` : e164;
 }
+
+/**
+ * Digit strings to look for in stored E.164 numbers: what was typed, plus the international form of
+ * a national (07700... -> 447700...) or 00-prefixed (0033... -> 33...) number.
+ */
+export function phoneSearchDigits(term: string): string[] {
+  const digits = term.replace(/\D/g, "");
+  if (digits.length < 3) return [];
+  const out = new Set([digits]);
+  if (digits.startsWith("00")) out.add(digits.slice(2));
+  else if (digits.startsWith("0")) out.add(`44${digits.slice(1)}`);
+  return [...out].filter((d) => d.length >= 3);
+}

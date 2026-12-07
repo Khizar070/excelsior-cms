@@ -157,6 +157,7 @@ Icons: `lucide-react` only.
 - **Error:** `Alert` with what failed and a retry button. Never show raw API errors or stack traces.
 - **Success:** `sonner` toast for actions ("Booking TEST-123456 accepted").
 - **Destructive or external actions** (accept, cancel acceptance, send to HolidayTaxis, delete driver): confirmation with `AlertDialog` that says exactly what will be sent.
+  - Exception, driver events: the Assign driver window (Dialog / Drawer) is itself the confirmation. It lists every DELETE and PUT in order with the exact fields and body before "Save and send to HolidayTaxis" is pressed, so no second AlertDialog follows (decided 8 Dec 2026).
 
 ## Accessibility
 
