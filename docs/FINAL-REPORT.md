@@ -24,7 +24,7 @@ Every screen is mobile first (checked at 360 px and 1440 px), has light and dark
 
 ## 2. How it was tested
 
-- **Unit tests:** 147 (Vitest), covering the mapper (with the spec's own JSON examples as fixtures), search parsing and paging, sync windows (BST and GMT), amendment diff, request bodies and headers for every write, error categories, no retry on writes, status transitions, driver identifiers and the DELETE-before-PUT plan, assign concurrency and failure paths (in-memory DB), phone normalisation, auth (passwords, TOTP replay, recovery codes, secret box, throttle keys), alert rules, Sentry scrubbing and retention cut-offs.
+- **Unit tests:** 152 (Vitest), covering the mapper (with the spec's own JSON examples as fixtures), search parsing and paging, sync windows (BST and GMT), amendment diff, request bodies and headers for every write, error categories, no retry on writes, status transitions, driver identifiers and the DELETE-before-PUT plan, assign concurrency and failure paths (in-memory DB), phone normalisation, auth (passwords, TOTP replay, recovery codes, secret box, throttle keys), alert rules, Sentry scrubbing, retention cut-offs, and the alert and login emails built through nodemailer.
 - **Against the Prism mock:** every task ran its flows end to end on a production build with `HTX_USE_MOCK=true`: sync and idempotent second run, initial load, reconciliation, accept (single, bulk, stale list refused, mock stopped), reconfirm and queries, assign/change/remove driver including 202 and 400 answers via `Prefer: code=`, retention on throwaway old bookings. `api_calls` was checked to contain exactly the expected calls.
 - **HTTP checks:** route protection (redirects, 401 JSON), job routes (401 without, with a wrong or query-string secret; 409 during another run), security headers.
 - **Browser:** Edge headless at 360 px and 1440 px in light and dark for every screen, no horizontal scroll and no app console errors; login, 2FA at login and in Settings with real TOTP codes, recovery codes, lockout, print layout.
@@ -47,6 +47,7 @@ Every screen is mobile first (checked at 360 px and 1440 px), has light and dark
 | Task 06 review | Accessibility gaps (error link, picker names, hidden reason) | Fixed |
 | Task 07 | Production build failed: client form schema pulled in argon2 | Password length rules in a client-safe module |
 | Task 07 | Warnings shown in red like errors on mobile run cards | Only errors are red |
+| Task 07 follow-up | nodemailer override made npm nest `@auth/core`, so the session/JWT type augmentation stopped applying (type-check failed) | `@auth/core` pinned as a direct dependency |
 
 ## 4. Decisions
 
@@ -60,7 +61,7 @@ Every screen is mobile first (checked at 360 px and 1440 px), has light and dark
 - **Alerts at most every 6 hours** per problem (immediately for a new pending ref), reset when it clears.
 - **Retention keeps accounting data** (ref, dates, status, route, price) and removes personal data.
 - **Initial load from the shell** on Hostinger (`npm run job:initial-load`), because a long HTTP request can hit the proxy timeout.
-- **Dependency findings left for a planned upgrade** (nodemailer, effect via the Prisma CLI): not reachable in our usage; major upgrades. See 06-security.md.
+- **nodemailer upgraded to 10** with an npm override (Auth.js still lists `^7 || ^8` as an optional peer for email login, which we do not use) and `@auth/core` pinned as a direct dependency so its types stay shared. **The Prisma CLI `effect` finding is accepted**: build/migrate time only, and the suggested fix is a downgrade. See 06-security.md.
 
 ## 5. Still to test on HolidayTaxis staging
 
@@ -85,7 +86,7 @@ None of these could be tested against the mock, which answers every ref with the
 **Before**
 - [ ] Production API key from HolidayTaxis; outbound IP whitelisted if required (or move to a VPS, 10-deployment.md step 7).
 - [ ] Staging checks in section 5 done.
-- [ ] Planned dependency upgrade (nodemailer 10.6.4+), then `npm audit`.
+- [x] nodemailer upgraded to 10.6.4 (done 8 Dec 2026). Re-run `npm audit` before deploying; only the accepted Prisma CLI `effect` finding should remain in production dependencies.
 - [ ] `gitleaks detect` (or GitHub secret scanning and push protection) clean.
 - [ ] 2FA on for GitHub, Hostinger and the alert mailbox.
 - [ ] Hostinger backups on and one restore tested.
@@ -115,5 +116,6 @@ None of these could be tested against the mock, which answers every ref with the
 - Sentry has no source-map upload (`withSentryConfig` not wired).
 - Password change, profile email change and "Sign out on every device" were reviewed but not clicked through in a browser; try them once on staging.
 - No email has been sent from any environment yet (no SMTP locally).
+- When upgrading `next-auth`, update the pinned `@auth/core` to the version it requires, and remove the nodemailer override once Auth.js accepts nodemailer 10.
 - `AUTH_SECRET` rotation makes the stored TOTP secret unreadable: sign in with a recovery code and set 2FA up again.
 - Phase 2 (11-plan-and-open-questions.md): VPS, driver app, live tracking, other partners, through the `PartnerConnector` interface.

@@ -18,6 +18,7 @@
     "job:initial-load": "tsx scripts/run-job.ts initial-load"
   },
   "dependencies": {
+    "@auth/core": "0.41.3",
     "@hookform/resolvers": "^7.0.12",
     "@node-rs/argon2": "^2.2.2",
     "@prisma/adapter-mariadb": "^7.10.1",
@@ -33,7 +34,7 @@
     "next": "16.5.0",
     "next-auth": "^5.0.0-beta.32",
     "next-themes": "^0.4.6",
-    "nodemailer": "^8.0.11",
+    "nodemailer": "^10.6.4",
     "openapi-fetch": "^0.17.0",
     "otpauth": "^9.6.0",
     "qrcode": "^1.5.4",
@@ -51,7 +52,6 @@
     "@stoplight/prism-cli": "^5.14.2",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22.20.7",
-    "@types/nodemailer": "^8.0.2",
     "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
@@ -65,6 +65,9 @@
     "typescript": "^5",
     "vitest": "^5.1.2",
     "yaml": "^2.9.1"
+  },
+  "overrides": {
+    "nodemailer": "$nodemailer"
   },
   "engines": {
     "node": ">=22"

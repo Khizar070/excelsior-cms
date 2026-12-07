@@ -1,4 +1,4 @@
-import nodemailer from "nodemailer";
+import nodemailer, { type SendMailOptions, type Transporter } from "nodemailer";
 import { getSetting, SettingKey } from "@/lib/settings";
 
 // Outgoing alert emails over SMTP (Hostinger mailbox). Configured only through env vars.
@@ -8,7 +8,12 @@ export function isMailConfigured() {
   return Boolean(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
 }
 
-let transport: nodemailer.Transporter | undefined;
+let transport: Transporter | undefined;
+
+/** Tests only: replace the SMTP transport (e.g. nodemailer's stream transport). */
+export function setMailTransportForTests(t: Transporter | undefined) {
+  transport = t;
+}
 
 function getTransport() {
   if (!transport) {
@@ -45,6 +50,11 @@ export interface AlertMail {
   text: string;
 }
 
+/** The message as handed to nodemailer: plain text only, no HTML, attachments or raw content. */
+export function buildAlertMessage(mail: AlertMail, from: string, to: string): SendMailOptions {
+  return { from, to, subject: `[Excelsior CMS] ${mail.subject}`, text: mail.text };
+}
+
 /** Send an alert to the alert recipient (see alertRecipient). Returns false when skipped. Never throws. */
 export async function sendAlert(mail: AlertMail): Promise<boolean> {
   if (!isMailConfigured()) {
@@ -58,7 +68,7 @@ export async function sendAlert(mail: AlertMail): Promise<boolean> {
     return false;
   }
   try {
-    await getTransport().sendMail({ from, to, subject: `[Excelsior CMS] ${mail.subject}`, text: mail.text });
+    await getTransport().sendMail(buildAlertMessage(mail, from, to));
     return true;
   } catch (err) {
     // No message details in logs (they can contain addresses).

@@ -2,6 +2,21 @@
 
 Every change, fix and decision, newest first. One entry per task or fix, with the date, what was added or changed, bugs found and fixed, and decisions with the reason. Details and test evidence are in `PROGRESS.md`; this file is the short record.
 
+## 2026-12-08: nodemailer 10 upgrade
+
+**Changed**
+- nodemailer 8.0.11 → 10.6.4 (fixes the high audit findings on the `raw` option and `resolveContent()`). `@types/nodemailer` removed (v10 has its own types); `mail.ts` imports `Transporter` from nodemailer.
+- `package.json` `overrides: { nodemailer: "$nodemailer" }`, and `@auth/core` added as a direct dependency pinned to `0.41.3` (the exact version `next-auth` pins).
+- Login alert text moved to `lib/auth/login-alert.ts`; `mail.ts` exposes `buildAlertMessage` and a test-only transport hook. New `src/lib/mail.test.ts` (5 tests) builds the alert and login emails through nodemailer's stream transport. 152 tests in total; lint, type-check, build and a clean `npm ci` pass.
+
+**Bug fixed**
+- After adding the override, npm nested `@auth/core` under `next-auth`, so `declare module "@auth/core/jwt"` no longer augmented the real module and the type-check failed in `auth.config.ts`. Pinning `@auth/core` at the top level fixed it.
+
+**Decisions**
+- Override rather than `--legacy-peer-deps`: Auth.js declares nodemailer only as an optional peer for its email-login providers, which the portal does not use, and an override keeps `npm ci` on Hostinger strict and reproducible.
+- Pin `@auth/core` instead of changing the augmentation target: augmenting `next-auth/jwt` does not merge with the interface it re-exports.
+- The Prisma CLI `effect` finding stays accepted and documented (build/migrate time only; the suggested fix is a downgrade). `npm audit --omit=dev` now lists only that chain.
+
 ## 2026-12-08: Task 07, sync log, settings, jobs and go-live readiness
 
 **Added**

@@ -79,8 +79,11 @@ Status after task 07 (8 Dec 2026). Items marked "not done" need the live environ
 - [ ] Retention job runs on staging data. **Partly done:** run on the local database with a throwaway booking dated 2024 (anonymised, versions and notes removed, reconfirm body cleared, second run did nothing) and a kept booking (old versions pruned to the latest two). Run once on staging.
 - [x] `robots.txt` and `noindex` in place. **Done.**
 
-### Dependency audit (task 07, 8 Dec 2026)
-`npm audit --omit=dev` reports 6 high findings from 3 root packages. None is reachable in how the portal uses them; each needs a major upgrade, so they are left for a planned update before go-live:
-- **nodemailer ≤10.1.3** (also pulled in by `@auth/core` / `next-auth`): the `raw` message option and `resolveContent()` can bypass `disableFileAccess`. The portal only sends plain-text alerts it builds itself, with fixed from/to and no attachments, `raw` or user-supplied content; Auth.js's email provider is not used. Fix: nodemailer 10.6.4+ (major).
-- **effect ≤3.22.0** via `@prisma/config` / `prisma`: ReDoS in `Schema.TemplateLiteral`. Used only by the Prisma CLI config at build/migrate time, never with outside input. The suggested "fix" is a downgrade to Prisma 6.12; wait for a Prisma 7 release that bumps `effect`.
-Dev-only findings (eslint plugins, Prism) do not ship. Re-run `npm audit` before each release.
+### Dependency audit (task 07 and follow-up, 8 Dec 2026)
+- **nodemailer: upgraded 8.0.11 → 10.6.4** (fixes the high findings where the `raw` message option and `resolveContent()` bypass `disableFileAccess`; they were not reachable here, since the portal only sends plain-text alerts it builds itself). Details:
+  - `next-auth` / `@auth/core` list nodemailer as an *optional* peer `^7 || ^8`, used only by their email-login providers, which the portal does not use (credentials only). `package.json` has `"overrides": { "nodemailer": "$nodemailer" }` so the whole tree uses our version and `npm ci` stays valid (checked with a clean `npm ci`).
+  - The override made npm nest `@auth/core` under `next-auth`, which broke our JWT type augmentation (`declare module "@auth/core/jwt"`). `@auth/core` is now a direct dependency pinned to exactly the version `next-auth` pins (`0.41.3`), so there is one shared copy again. **When upgrading `next-auth`, update the `@auth/core` pin to the version it requires**, and drop the override once Auth.js allows nodemailer 10.
+  - nodemailer 10 ships its own types; `@types/nodemailer` was removed.
+  - `src/lib/mail.test.ts` builds the alert and login emails with nodemailer's stream transport (headers, plain text only, UTF-8 encoding, recipient fallback, never throws).
+- **effect ≤3.22.0** via `@prisma/config` / `prisma` (3 high entries, one root cause; the only production findings left): ReDoS in `Schema.TemplateLiteral`. Used only by the Prisma CLI config at build/migrate time, never with outside input. The suggested "fix" is a downgrade to Prisma 6.12; wait for a Prisma 7 release that bumps `effect`. **Accepted for go-live.**
+- Dev-only findings (eslint plugins, Prism mock) do not ship. Full `npm audit` after the upgrade: 12 (1 low, 2 moderate, 9 high), down from 15. Re-run `npm audit` before each release.

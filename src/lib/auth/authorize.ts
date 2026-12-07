@@ -2,6 +2,7 @@ import { CredentialsSignin } from "next-auth";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { sendAlert } from "@/lib/mail";
+import { loginAlertMail } from "./login-alert";
 import { verifyPassword } from "./password";
 import { clientIp, isThrottled, recordAttempt } from "./throttle";
 import { verifySecondFactor } from "./two-factor";
@@ -68,20 +69,16 @@ export async function authorizeCredentials(raw: unknown, request: Request): Prom
   await db.user.update({ where: { id: user.id }, data: { lastLoginAt: now } });
 
   // Alert on every new login. Not awaited, so a slow mail server never delays sign-in.
-  void sendAlert({
-    subject: "New sign-in to the booking portal",
-    text: [
-      `A new sign-in to the Excelsior booking portal.`,
-      ``,
-      `Account: ${user.email} (${user.role})`,
-      `Time: ${now.toLocaleString("en-GB", { timeZone: "Europe/London", dateStyle: "full", timeStyle: "long" })}`,
-      `IP address: ${ip ?? "unknown"}`,
-      `Browser: ${(request.headers.get("user-agent") ?? "unknown").slice(0, 200)}`,
-      `Two-factor: ${user.totpEnabledAt ? "used" : "not enabled"}`,
-      ``,
-      `If this was not you, disable the account and rotate secrets (docs/06-security.md, "If something goes wrong").`,
-    ].join("\n"),
-  });
+  void sendAlert(
+    loginAlertMail({
+      email: user.email,
+      role: user.role,
+      at: now,
+      ip: ip ?? null,
+      userAgent: request.headers.get("user-agent"),
+      twoFactorUsed: !!user.totpEnabledAt,
+    }),
+  );
 
   return { id: user.id, name: user.name, email: user.email, role: user.role, sessionVersion: user.sessionVersion };
 }

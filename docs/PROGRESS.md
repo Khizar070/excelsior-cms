@@ -27,7 +27,7 @@ Task prompts live in `docs/prompts/`. Newest first.
 - No alert or login email was actually sent: SMTP is not configured locally. Use "Send a test email" once SMTP is set.
 - Password change, profile email change and "Sign out on every device" were type-checked and reviewed but not clicked through in the browser (they end the session the test was using).
 - gitleaks is not installed; a pattern scan of the git history was clean. Run gitleaks before go-live.
-- `npm audit`: 6 high findings (nodemailer, effect via Prisma CLI), not reachable in our usage, each needs a major upgrade; details in 06-security.md.
+- `npm audit`: 6 high findings (nodemailer, effect via Prisma CLI), not reachable in our usage. Follow-up the same day: nodemailer upgraded to 10.6.4 (override plus `@auth/core` pin, email build tests, 152 tests); only the accepted Prisma CLI `effect` finding remains in production dependencies. Details in 06-security.md and CHANGELOG.md.
 - Alerts only fire when a job or "Sync now" runs; if every cron job stops, nothing is emailed (chip still turns red).
 - The local `alert_state` setting holds the dev alert state; harmless.
 
