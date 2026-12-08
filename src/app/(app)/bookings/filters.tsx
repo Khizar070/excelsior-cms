@@ -3,6 +3,7 @@
 import { Search, SlidersHorizontal, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import { DateField } from "@/components/date-field";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -61,7 +62,8 @@ export function BookingsFilters({ filters, gateways }: { filters: BookingFilters
             type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Ref, booking reference, order, passenger or flight"
+            placeholder="Search bookings"
+            title="Ref, booking reference, order, passenger or flight"
             className="h-11 pl-9 lg:h-9"
             maxLength={100}
             enterKeyHint="search"
@@ -147,24 +149,22 @@ function FilterFields({
       <div className={cn("grid grid-cols-2 gap-3", inline && "flex items-end")}>
         <div className={field}>
           <Label htmlFor={id("from")}>Pickup from</Label>
-          <Input
+          <DateField
             id={id("from")}
-            type="date"
-            className={cn(control, inline && "w-40")}
-            value={value.from ?? ""}
-            max={value.to ?? undefined}
-            onChange={(e) => onChange({ from: e.target.value || null })}
+            className={cn(control, inline ? "w-40" : "w-full")}
+            value={value.from}
+            max={value.to}
+            onChange={(v) => onChange({ from: v })}
           />
         </div>
         <div className={field}>
           <Label htmlFor={id("to")}>Pickup to</Label>
-          <Input
+          <DateField
             id={id("to")}
-            type="date"
-            className={cn(control, inline && "w-40")}
-            value={value.to ?? ""}
-            min={value.from ?? undefined}
-            onChange={(e) => onChange({ to: e.target.value || null })}
+            className={cn(control, inline ? "w-40" : "w-full")}
+            value={value.to}
+            min={value.from}
+            onChange={(v) => onChange({ to: v })}
           />
         </div>
       </div>

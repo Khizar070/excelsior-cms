@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { travelsWithin } from "@/modules/bookings/pending";
-import { formatMoney, formatPax, formatSystem, formatTravel, formatTravelTime } from "./format";
+import { pickupPassed, travelsWithin } from "@/modules/bookings/pending";
+import { formatMoney, formatPassengerPhone, formatPax, formatPaxTotal, formatSystem, formatTravel, formatTravelTime, formatVehicleName } from "./format";
 import { parseNaiveDateTime, wallClock } from "./time";
 
 describe("format", () => {
@@ -19,8 +19,24 @@ describe("format", () => {
   it("formats money from minor units and passenger counts", () => {
     expect(formatMoney(12780, 2, "EUR")).toBe("€127.80");
     expect(formatMoney(-1500, 2, "GBP")).toBe("-£15.00");
-    expect(formatPax(2, 1, 0)).toBe("2 A, 1 C");
-    expect(formatPax(4, 2, 1)).toBe("4 A, 2 C, 1 I");
+    expect(formatPax(3, 0, 0)).toBe("3 adults");
+    expect(formatPax(1, 1, 1)).toBe("1 adult, 1 child, 1 infant");
+    expect(formatPax(4, 2, 0)).toBe("4 adults, 2 children");
+    expect(formatPax(2, 0, 2)).toBe("2 adults, 2 infants");
+    expect(formatPaxTotal(4, 2, 1)).toBe("7 pax");
+  });
+
+  it("keeps vehicle size ranges on one line", () => {
+    expect(formatVehicleName("Private Standard Car 1 - 3")).toBe("Private Standard Car 1⁠–⁠3");
+    expect(formatVehicleName("Private Minibus 1-8")).toBe("Private Minibus 1⁠–⁠8");
+    expect(formatVehicleName(null)).toBeNull();
+  });
+
+  it("formats passenger phones like driver phones", () => {
+    expect(formatPassengerPhone("+447700900204")).toBe("+44 7700 900204");
+    expect(formatPassengerPhone("07700 900204")).toBe("+44 7700 900204");
+    expect(formatPassengerPhone("0033 6 12 34 56 78")).toBe("+33612345678");
+    expect(formatPassengerPhone("ask at desk")).toBe("ask at desk");
   });
 });
 
@@ -31,7 +47,10 @@ describe("24-hour flag", () => {
     const at = (s: string) => parseNaiveDateTime(s).date;
     expect(travelsWithin(at("2026-07-02T12:59:00"), now)).toBe(true);
     expect(travelsWithin(at("2026-07-02T13:01:00"), now)).toBe(false);
-    expect(travelsWithin(at("2026-07-01T09:00:00"), now)).toBe(true); // already past: still urgent
+    expect(travelsWithin(at("2026-07-01T09:00:00"), now)).toBe(false); // already past: not "within 24 h"
+    expect(pickupPassed(at("2026-07-01T09:00:00"), now)).toBe(true);
+    expect(pickupPassed(at("2026-07-01T13:30:00"), now)).toBe(false);
     expect(travelsWithin(null, now)).toBe(false);
+    expect(pickupPassed(null, now)).toBe(false);
   });
 });

@@ -82,11 +82,21 @@ export const listPending = cache(async (): Promise<PendingBooking[]> => {
     };
   });
 
-  // Soonest pickup first; bookings without a time last.
+  // Soonest pickup first, so passed pickups lead; bookings without a time last.
   return list.sort((a, b) => (a.firstPickupAt?.getTime() ?? Infinity) - (b.firstPickupAt?.getTime() ?? Infinity));
 });
 
-/** True when a local pickup time falls within `hours` of the local wall-clock `now` (or is already past). */
+/** True when the first local pickup is already before the local wall-clock `now`. */
+export function pickupPassed(pickupAt: Date | null, now: Date): boolean {
+  return pickupAt !== null && pickupAt.getTime() < now.getTime();
+}
+
+/**
+ * True when a local pickup time is still ahead and within `hours` of the local wall-clock `now`.
+ * A pickup that has already passed is not "within 24 h": see pickupPassed.
+ */
 export function travelsWithin(pickupAt: Date | null, now: Date, hours = 24): boolean {
-  return pickupAt !== null && pickupAt.getTime() <= now.getTime() + hours * 60 * 60 * 1000;
+  if (pickupAt === null) return false;
+  const t = pickupAt.getTime();
+  return t >= now.getTime() && t <= now.getTime() + hours * 60 * 60 * 1000;
 }

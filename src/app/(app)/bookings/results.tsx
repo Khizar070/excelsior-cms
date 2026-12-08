@@ -4,6 +4,7 @@ import { createColumnHelper, tableFeatures, useTable } from "@tanstack/react-tab
 import { ArrowDown, ArrowUp, MessageSquareWarning } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { Pax } from "@/components/bookings/pax";
 import { NoDriverBadge, StatusBadge } from "@/components/bookings/status-badge";
 import {
   Pagination,
@@ -26,7 +27,10 @@ export interface BookingListItem {
   to: string;
   /** Other journeys on the booking (a return transfer has one more) */
   extraJourneys: number;
+  /** "7 pax" */
   pax: string;
+  /** "4 adults, 2 children, 1 infant" */
+  paxDetail: string;
   vehicleName: string | null;
   leadName: string | null;
   driverName: string | null;
@@ -49,7 +53,7 @@ function useHrefWith() {
   };
 }
 
-// ───────────────────────── Table (md and up) ─────────────────────────
+// ───────────────────────── Table (lg and up) ─────────────────────────
 
 const features = tableFeatures({});
 const col = createColumnHelper<typeof features, BookingListItem>();
@@ -74,7 +78,7 @@ const columns = col.columns([
   col.accessor("status", { header: "Status", cell: (i) => <StatusBadge status={i.getValue()} /> }),
   col.accessor("typeLabel", { id: "type", header: "Type", cell: (i) => i.getValue() }),
   col.display({ id: "route", header: "Route", cell: (i) => <Route item={i.row.original} /> }),
-  col.accessor("pax", { header: "Pax", cell: (i) => <span className="whitespace-nowrap">{i.getValue()}</span> }),
+  col.accessor("pax", { header: "Pax", cell: (i) => <Pax total={i.getValue()} detail={i.row.original.paxDetail} /> }),
   col.accessor("vehicleName", {
     id: "vehicle",
     header: "Vehicle",
@@ -120,7 +124,7 @@ function BookingsTable({ items, sort }: { items: BookingListItem[]; sort: "asc" 
   const SortIcon = sort === "asc" ? ArrowUp : ArrowDown;
 
   return (
-    <div className="hidden rounded-xl border md:block">
+    <div className="hidden rounded-xl border lg:block">
       <Table className="table-fixed">
         <TableHeader>
           {table.getHeaderGroups().map((g) => (
@@ -136,6 +140,8 @@ function BookingsTable({ items, sort }: { items: BookingListItem[]; sort: "asc" 
                     h.column.id === "type" && "w-28",
                     h.column.id === "driver" && "w-32",
                     h.column.id === "status" && "w-32",
+                    h.column.id === "pax" && "w-20",
+                    h.column.id === "passenger" && "w-40",
                   )}
                   aria-sort={h.column.id === "pickup" ? (sort === "asc" ? "ascending" : "descending") : undefined}
                 >
@@ -177,16 +183,16 @@ function BookingsTable({ items, sort }: { items: BookingListItem[]; sort: "asc" 
   );
 }
 
-// ───────────────────────── Cards (below md) ─────────────────────────
+// ───────────────────────── Cards (below lg; two columns on tablets) ─────────────────────────
 
 function BookingCards({ items }: { items: BookingListItem[] }) {
   return (
-    <ul className="flex flex-col gap-3 md:hidden" aria-label="Bookings">
+    <ul className="grid gap-3 md:grid-cols-2 lg:hidden" aria-label="Bookings">
       {items.map((b) => (
         <li key={b.id}>
           <Link
             href={href(b.ref)}
-            className="flex flex-col gap-1.5 rounded-xl border bg-card p-3.5 text-card-foreground transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            className="flex h-full flex-col gap-1.5 rounded-xl border bg-card p-3.5 text-card-foreground transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             <div className="flex items-center justify-between gap-2">
               <StatusBadge status={b.status} />
@@ -201,7 +207,9 @@ function BookingCards({ items }: { items: BookingListItem[] }) {
               {b.extraJourneys ? <span className="text-muted-foreground"> (+ return)</span> : null}
             </p>
             <p className="text-sm text-muted-foreground">
-              {[b.leadName, b.pax, b.vehicleName].filter(Boolean).join(" · ")}
+              {b.leadName ? `${b.leadName} · ` : null}
+              <Pax total={b.pax} detail={b.paxDetail} />
+              {b.vehicleName ? ` · ${b.vehicleName}` : null}
             </p>
             <div className="flex flex-wrap items-center gap-2">
               {b.driverName ? <span className="text-sm">Driver: {b.driverName}</span> : <NoDriverBadge />}

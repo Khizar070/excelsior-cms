@@ -22,7 +22,7 @@ async function Drivers({ searchParams }: { searchParams: PageProps<"/drivers">["
   await requireUser();
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.slice(0, 100) : "";
-  const show = parseActiveFilter(sp.show);
+  const show = parseActiveFilter(sp.show, "all");
   const rows = await listDrivers(q, show);
-  return <DriversView rows={rows} q={q} show={show} filtered={!!q || show !== "active"} />;
+  return <DriversView rows={rows} q={q} show={show} filtered={!!q || show !== "all"} />;
 }

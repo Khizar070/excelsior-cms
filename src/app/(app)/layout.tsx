@@ -33,7 +33,6 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
     <SidebarProvider>
       {/* Moved off-screen rather than sr-only + padding, so it cannot show as an empty box. */}
       <a
-        data-print="hide"
         href="#main"
         className="fixed top-2 left-2 z-50 -translate-y-[200%] rounded-md bg-background px-4 py-2 font-medium text-foreground shadow-md ring-2 ring-ring transition-transform focus:translate-y-0 focus-visible:outline-none"
       >
@@ -52,7 +51,6 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       />
       <SidebarInset className="min-w-0">
         <TopBar
-          pendingBadge={pending}
           syncChip={
             <Suspense fallback={<Skeleton className="h-8 w-36 rounded-full" />}>
               <SyncChipSlot />
@@ -69,7 +67,7 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             </Suspense>
           }
         />
-        <main id="main" className="mx-auto w-full max-w-[1440px] flex-1 p-4 pb-24 md:p-6 md:pb-24 lg:pb-6 xl:p-8">
+        <main id="main" className="mx-auto w-full max-w-[1440px] flex-1 p-4 pb-24 md:p-6 md:has-[[data-bottom-nav]]:pb-24 lg:has-[[data-bottom-nav]]:pb-6 xl:p-8">
           {children}
         </main>
       </SidebarInset>

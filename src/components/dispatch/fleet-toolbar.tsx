@@ -8,8 +8,23 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { ActiveFilter } from "@/modules/dispatch/fleet";
 
-/** Search box and active/inactive filter, kept in the URL (?q=&show=). */
-export function FleetToolbar({ q, show, searchLabel, action }: { q: string; show: ActiveFilter; searchLabel: string; action: React.ReactNode }) {
+/** Search box and active/inactive filter, kept in the URL (?q=&show=; the default is left out). */
+export function FleetToolbar({
+  q,
+  show,
+  searchLabel,
+  action,
+  noun,
+  defaultShow = "active",
+}: {
+  q: string;
+  show: ActiveFilter;
+  searchLabel: string;
+  action: React.ReactNode;
+  /** "drivers" / "vehicles", for "All drivers" */
+  noun: string;
+  defaultShow?: ActiveFilter;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const [text, setText] = useState(q);
@@ -21,7 +36,7 @@ export function FleetToolbar({ q, show, searchLabel, action }: { q: string; show
     const nq = (next.q ?? text).trim();
     const ns = next.show ?? show;
     if (nq) params.set("q", nq);
-    if (ns !== "active") params.set("show", ns);
+    if (ns !== defaultShow) params.set("show", ns);
     const qs = params.toString();
     startTransition(() => router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false }));
   };
@@ -54,13 +69,13 @@ export function FleetToolbar({ q, show, searchLabel, action }: { q: string; show
       </div>
       <div className="flex gap-2">
         <Select value={show} onValueChange={(v) => go({ show: v as ActiveFilter })}>
-          <SelectTrigger className="min-h-11 flex-1 sm:w-36 sm:flex-none lg:min-h-9" aria-label="Show">
+          <SelectTrigger className="min-h-11 flex-1 sm:w-40 sm:flex-none lg:min-h-9" aria-label="Show">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
+            <SelectItem value="all">All {noun}</SelectItem>
             <SelectItem value="active">Active</SelectItem>
             <SelectItem value="inactive">Inactive</SelectItem>
-            <SelectItem value="all">All</SelectItem>
           </SelectContent>
         </Select>
         {action}

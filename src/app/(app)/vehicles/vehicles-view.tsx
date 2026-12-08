@@ -58,6 +58,7 @@ export function VehiclesView({ rows, q, show, filtered }: { rows: VehicleRow[]; 
       <FleetToolbar
         q={q}
         show={show}
+        noun="vehicles"
         searchLabel="Search plate, make, model or colour"
         action={
           <Button className="min-h-11 lg:min-h-9" onClick={() => setEditing("new")}>

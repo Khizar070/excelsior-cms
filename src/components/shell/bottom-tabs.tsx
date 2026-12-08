@@ -6,7 +6,9 @@ import { cn } from "@/lib/utils";
 import { isActive, NAV_ITEMS, type NavBadge } from "./nav";
 import { WithPathname } from "./with-pathname";
 
-// Mobile bottom tab bar (< lg): Dashboard, Pending, Day sheet, Bookings.
+// Bottom tab bar: Dashboard, Pending, Day sheet, Bookings. Phones only (< md); tablets use the icon
+// rail. Booking detail keeps it up to lg, because its action bar sits on top of it there: the page
+// marks itself with data-bottom-nav and the sidebar wrapper (a group) picks that up in CSS.
 
 export function BottomTabs({
   badges,
@@ -17,9 +19,9 @@ export function BottomTabs({
 
   return (
     <nav
-      data-print="hide"
+     
       aria-label="Main"
-      className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] md:hidden md:group-has-[[data-bottom-nav]]/sidebar-wrapper:block lg:hidden!"
     >
       <ul className="grid grid-cols-4">
         <WithPathname>

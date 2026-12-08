@@ -99,12 +99,17 @@ function NeedsAction({ data }: { data: DashboardData }) {
             href={`/pending?tab=${t.tab}`}
             className={cn(
               "flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-3 text-card-foreground transition-colors hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none md:gap-2.5 md:p-4",
-              t.urgent > 0 && "border-destructive ring-1 ring-destructive",
+              // Only a tile with something travelling within 24 hours is outlined in red.
+              t.urgent > 0 ? "border-destructive ring-1 ring-destructive" : "border-border",
             )}
             aria-label={`${t.count} ${t.tab} awaiting acceptance${t.urgent ? `, ${t.urgent} within 24 hours` : ""}`}
           >
             <StatusBadge status={t.status} label={t.label} className="self-start" />
             <span className="text-3xl leading-none font-bold tabular-nums md:text-4xl">{t.count}</span>
+            {/* Phones: a short urgent line only; from md the full hint. */}
+            {t.urgent > 0 ? (
+              <span className="text-xs font-semibold text-destructive md:hidden">{t.urgent} urgent</span>
+            ) : null}
             <span className="hidden text-sm text-muted-foreground md:block">
               {t.urgent > 0 ? <span className="font-semibold text-destructive">{t.urgent} within 24 h. </span> : null}
               {t.hint}

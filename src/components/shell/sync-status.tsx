@@ -1,8 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { SyncNowButton } from "./sync-now-button";
 
 // Sync status chip (docs/08-screens.md): "Synced 12 min ago", amber after 90 minutes,
 // red after 3 hours or when the last run failed. Times shown in Europe/London.
@@ -97,24 +101,60 @@ export function SyncStatusChip(props: SyncStatusProps) {
   );
 }
 
-/** Compact dot for the mobile top bar. Same colours, label for screen readers. */
+/** Phones: a dot in the top bar that opens a small sheet with the sync time, status and "Sync now". */
 export function SyncStatusDot(props: SyncStatusProps) {
   const now = useNow();
   const { level, text } = describe(props, now);
+  const [open, setOpen] = useState(false);
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span
-          className={cn("inline-flex size-11 items-center justify-center rounded-full")}
-          tabIndex={0}
-          role="img"
-          aria-label={text}
+    <Sheet open={open} onOpenChange={setOpen}>
+      <SheetTrigger asChild>
+        <button
+          type="button"
+          className="inline-flex size-11 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          aria-label={`${text}. Sync details`}
           suppressHydrationWarning
         >
           <span className={cn("size-3 rounded-full bg-current", DOT_CLASSES[level])} aria-hidden />
-        </span>
-      </TooltipTrigger>
-      <TooltipContent suppressHydrationWarning>{text}. {tooltipText(props)}</TooltipContent>
-    </Tooltip>
+        </button>
+      </SheetTrigger>
+      <SheetContent side="bottom" className="rounded-t-xl pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <SheetHeader className="text-left">
+          <SheetTitle>Sync</SheetTitle>
+          <SheetDescription>Bookings fetched from HolidayTaxis. Times are UK time.</SheetDescription>
+        </SheetHeader>
+        <div className="flex flex-col gap-4 px-4">
+          <span
+            className={cn("inline-flex h-8 w-fit items-center gap-2 rounded-full px-3 text-sm font-medium tabular-nums", LEVEL_CLASSES[level])}
+            suppressHydrationWarning
+          >
+            <span className="size-2 rounded-full bg-current" aria-hidden />
+            {text}
+          </span>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+            <dt className="text-muted-foreground">Last success</dt>
+            <dd suppressHydrationWarning>{props.lastSuccessAt ? `${ukTime(props.lastSuccessAt)} (UK)` : "Never"}</dd>
+            <dt className="text-muted-foreground">Last run</dt>
+            <dd>{RUN_TEXT[props.lastStatus ?? "none"]}</dd>
+          </dl>
+          <div className="grid grid-cols-2 gap-2">
+            <SyncNowButton className="w-full" />
+            <Button asChild variant="ghost" className="min-h-11">
+              <Link href="/sync" onClick={() => setOpen(false)}>
+                Sync log
+              </Link>
+            </Button>
+          </div>
+        </div>
+      </SheetContent>
+    </Sheet>
   );
 }
+
+const RUN_TEXT: Record<NonNullable<SyncStatusProps["lastStatus"]> | "none", string> = {
+  success: "OK",
+  partial: "Finished with errors",
+  failed: "Failed",
+  running: "Running",
+  none: "No runs yet",
+};

@@ -6,6 +6,27 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Sidebar in icon form: when collapsed, and always on tablets (md to lg), with no JavaScript so the
+   rail is right on the first paint. Used in components/ui/sidebar.tsx and the app sidebar. */
+@custom-variant sidebar-icon {
+  &:where(.group[data-collapsible="icon"] *) {
+    @slot;
+  }
+  @media (width >= 48rem) and (width < 64rem) {
+    &:where(.group[data-slot="sidebar"] *) {
+      @slot;
+    }
+  }
+}
+
+/* Tablets are touch screens: a wider rail so the icon buttons can be 44 px. (The provider sets the
+   width inline, hence !important.) */
+@media (width >= 48rem) and (width < 64rem) {
+  [data-slot="sidebar-wrapper"] {
+    --sidebar-width-icon: 3.75rem !important;
+  }
+}
+
 @theme inline {
   --font-sans: var(--font-space-grotesk);
   --font-mono: var(--font-space-mono);
@@ -202,32 +223,5 @@
   }
   to {
     clip-path: circle(150% at var(--x, 50%) var(--y, 50%));
-  }
-}
-
-/* Print (day sheet): only the page content, black on white, no app chrome. */
-@media print {
-  @page {
-    size: A4 landscape;
-    margin: 10mm;
-  }
-  html,
-  body {
-    background: #fff !important;
-    color: #000 !important;
-  }
-  [data-slot="sidebar"],
-  [data-slot="sidebar-gap"],
-  [data-slot="sidebar-container"],
-  [data-print="hide"],
-  [data-sonner-toaster] {
-    display: none !important;
-  }
-  [data-slot="sidebar-inset"],
-  main {
-    margin: 0 !important;
-    padding: 0 !important;
-    max-width: none !important;
-    background: #fff !important;
   }
 }

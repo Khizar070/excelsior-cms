@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { SoonBadge, StatusBadge } from "@/components/bookings/status-badge";
+import { Pax } from "@/components/bookings/pax";
+import { StatusBadge, TimingBadge } from "@/components/bookings/status-badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -35,10 +36,16 @@ export interface PendingItem {
   status: PendingStatus;
   typeLabel: string;
   leadName: string | null;
+  /** "7 pax" */
   pax: string;
+  /** "4 adults, 2 children, 1 infant" */
+  paxDetail: string;
   vehicleName: string | null;
   pickupLabel: string;
+  /** Travels within 24 hours (still ahead) */
   urgent: boolean;
+  /** First pickup is already in the past */
+  passed: boolean;
   journeys: { kindLabel: string; pickupLabel: string; from: string; to: string; transport: string | null }[];
   drivers: string[];
   /** Amended only: what changed since the last accepted version (null = no earlier version stored) */
@@ -225,12 +232,12 @@ function Route({ item }: { item: PendingItem }) {
 
 function PendingCards({ items, onAccept }: { items: PendingItem[]; onAccept: (i: PendingItem) => void }) {
   return (
-    <ul className="flex flex-col gap-3 md:hidden">
+    <ul className="grid gap-3 md:grid-cols-2 lg:hidden">
       {items.map((item) => (
         <li key={item.id} className="flex flex-col gap-2.5 rounded-xl border bg-card p-3.5 text-card-foreground">
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={item.status} />
-            {item.urgent ? <SoonBadge /> : null}
+            <TimingBadge passed={item.passed} urgent={item.urgent} />
             <span className="ml-auto font-mono text-sm whitespace-nowrap">{item.ref}</span>
           </div>
           <div>
@@ -240,16 +247,17 @@ function PendingCards({ items, onAccept }: { items: PendingItem[]; onAccept: (i:
           <Route item={item} />
           <p className="text-sm text-muted-foreground">
             <span className="text-foreground">{item.leadName ?? "No lead passenger"}</span>
-            <span className="tabular-nums">, {item.pax}</span>
+            {", "}
+            <Pax total={item.pax} detail={item.paxDetail} />
             {item.vehicleName ? `, ${item.vehicleName}` : ""}
           </p>
           <Changes item={item} />
           <DriverWarning item={item} />
-          <div className="flex gap-2 pt-1">
-            <Button className="min-h-11 flex-1" onClick={() => onAccept(item)}>
+          <div className="mt-auto grid grid-cols-2 gap-2 pt-1">
+            <Button className="min-h-11" onClick={() => onAccept(item)}>
               Accept
             </Button>
-            <Button asChild variant="outline" className="min-h-11 flex-1">
+            <Button asChild variant="outline" className="min-h-11">
               <Link href={bookingHref(item.ref)}>Open booking</Link>
             </Button>
           </div>
@@ -275,7 +283,7 @@ function PendingTable({
   const all = items.length > 0 && items.every((i) => selected.has(i.id));
   const some = items.some((i) => selected.has(i.id));
   return (
-    <div className="hidden overflow-hidden rounded-xl border bg-card md:block">
+    <div className="hidden overflow-hidden rounded-xl border bg-card lg:block">
       <Table>
         <TableHeader className="bg-muted">
           <TableRow>
@@ -315,7 +323,7 @@ function PendingTable({
                   <div className="font-semibold whitespace-nowrap tabular-nums">{item.pickupLabel}</div>
                   <div className="mt-1 flex flex-wrap gap-1.5">
                     <StatusBadge status={item.status} />
-                    {item.urgent ? <SoonBadge /> : null}
+                    <TimingBadge passed={item.passed} urgent={item.urgent} />
                   </div>
                 </TableCell>
                 <TableCell>
@@ -329,7 +337,7 @@ function PendingTable({
                   <Route item={item} />
                 </TableCell>
                 <TableCell className="hidden whitespace-normal xl:table-cell">
-                  <div className="tabular-nums">{item.pax}</div>
+                  <Pax total={item.pax} detail={item.paxDetail} />
                   <div className="text-sm text-muted-foreground">{item.vehicleName ?? "Not given"}</div>
                 </TableCell>
                 <TableCell className="pr-4 text-right">

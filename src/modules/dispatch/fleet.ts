@@ -7,8 +7,9 @@ import { driverFormSchema, vehicleFormSchema, type DriverFormValues, type Vehicl
 
 export type ActiveFilter = "active" | "inactive" | "all";
 
-export function parseActiveFilter(v: unknown): ActiveFilter {
-  return v === "inactive" || v === "all" ? v : "active";
+/** ?show= value, or the list's default (drivers show all, vehicles show active). */
+export function parseActiveFilter(v: unknown, fallback: ActiveFilter = "active"): ActiveFilter {
+  return v === "active" || v === "inactive" || v === "all" ? v : fallback;
 }
 
 const activeWhere = (f: ActiveFilter) => (f === "all" ? {} : { active: f === "active" });

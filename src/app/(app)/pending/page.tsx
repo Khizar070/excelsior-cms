@@ -3,9 +3,9 @@ import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { describeChanges, payloadStatus } from "@/connectors/holidaytaxis/changes";
 import { requireUser } from "@/lib/auth/session";
-import { formatPax, formatTravel } from "@/lib/format";
+import { formatPax, formatPaxTotal, formatTravel, formatVehicleName } from "@/lib/format";
 import { wallClock } from "@/lib/time";
-import { listPending, travelsWithin, type PendingBooking } from "@/modules/bookings/pending";
+import { listPending, pickupPassed, travelsWithin, type PendingBooking } from "@/modules/bookings/pending";
 import { PendingView, type PendingItem, type PendingTab } from "./pending-view";
 
 export const metadata: Metadata = { title: "Pending · Excelsior" };
@@ -44,10 +44,12 @@ async function Pending({ searchParams }: { searchParams: PageProps<"/pending">["
     status: b.status,
     typeLabel: b.typeLabel,
     leadName: b.leadName,
-    pax: formatPax(b.adults, b.children, b.infants),
-    vehicleName: b.vehicleName,
+    pax: formatPaxTotal(b.adults, b.children, b.infants),
+    paxDetail: formatPax(b.adults, b.children, b.infants),
+    vehicleName: formatVehicleName(b.vehicleName),
     pickupLabel: b.firstPickupAt ? formatTravel(b.firstPickupAt) : "Time not set",
     urgent: travelsWithin(b.firstPickupAt, nowLocal),
+    passed: pickupPassed(b.firstPickupAt, nowLocal),
     journeys: b.journeys.map((j) => ({
       kindLabel: j.kindLabel,
       pickupLabel: formatTravel(j.pickupAt),

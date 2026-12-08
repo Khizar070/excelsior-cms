@@ -2,7 +2,7 @@
 import type { BookingStatus } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
 import { JOB_STATUSES } from "@/modules/bookings/jobs";
-import { hasChildSeat, transportLine, transportNumber } from "@/modules/bookings/present";
+import { extrasOf, hasChildSeat, transportLine, transportNumber } from "@/modules/bookings/present";
 import { assignInclude, toAssignModel, type AssignModel } from "./assign-model";
 import { needsDriver } from "./status";
 
@@ -19,11 +19,9 @@ export interface DayJob {
   children: number;
   infants: number;
   childSeat: boolean;
-  /** Every optional extra, "2 x Child Seat (...)"; `seat` marks child, infant and booster seats */
+  /** Every optional extra, "2 × Child Seat (...)"; `seat` marks child, infant and booster seats */
   extras: { text: string; seat: boolean }[];
   vehicleName: string | null;
-  leadName: string | null;
-  leadPhone: string | null;
   assign: AssignModel;
 }
 
@@ -33,12 +31,11 @@ export async function dayJobs(ymd: string): Promise<DayJob[]> {
   const rows = await db.journey.findMany({
     where: { pickupAt: { gte: start, lt: end }, booking: { status: { in: JOB_STATUSES } } },
     include: {
-      booking: { select: { ...assignInclude.booking.select, leadName: true, leadPhone: true } },
+      booking: { select: assignInclude.booking.select },
     },
     orderBy: [{ pickupAt: "asc" }, { id: "asc" }],
   });
   return rows.map((j) => {
-    const extras = Array.isArray(j.optionalExtrasJson) ? (j.optionalExtrasJson as { extra?: string; quantity?: number }[]) : [];
     return {
       journeyId: j.id,
       ref: j.booking.partnerRef,
@@ -51,10 +48,8 @@ export async function dayJobs(ymd: string): Promise<DayJob[]> {
       children: j.booking.children,
       infants: j.booking.infants,
       childSeat: hasChildSeat(j.optionalExtrasJson),
-      extras: extras.map((e) => ({ text: `${e.quantity ?? 1} x ${e.extra ?? "Extra"}`, seat: hasChildSeat([e]) })),
+      extras: extrasOf(j.optionalExtrasJson).map((e) => ({ text: `${e.quantity} × ${e.name}`, seat: e.seat })),
       vehicleName: j.booking.vehicleName,
-      leadName: j.booking.leadName,
-      leadPhone: j.booking.leadPhone,
       assign: toAssignModel(j),
     };
   });

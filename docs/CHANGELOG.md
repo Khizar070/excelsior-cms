@@ -2,6 +2,36 @@
 
 Every change, fix and decision, newest first. One entry per task or fix, with the date, what was added or changed, bugs found and fixed, and decisions with the reason. Details and test evidence are in `PROGRESS.md`; this file is the short record.
 
+## 2026-12-09: UI review fixes (desktop, phone, tablet, print)
+
+**Bugs fixed**
+- Pending and the dashboard counted bookings whose pickup had already passed as "Within 24 h". `travelsWithin` now only covers pickups still ahead; new `pickupPassed` marks the rest with a red "Pickup passed" badge. They sort first, and stay out of the 24-hour count, the red tiles and the dashboard banner.
+- Date fields showed the browser's US format (12/08/2026 for 8 December). The Bookings filters and the Day sheet use the shadcn Calendar in a Popover (`DateField` / `DatePopover`): "8 Dec 2026", en-GB, weeks from Monday.
+- Booking detail repeated extras (a return transfer listed the same child seat twice, and the warning repeated the whole list). Extras are grouped per journey ("Arrival: 1 child seat, 1 infant seat · Departure: 1 child seat") and the warning is a count ("3 child seats needed").
+- Passenger phones are formatted like driver phones ("+44 7700 900204"). The phone row no longer sits lower than its label (the tap target grows into the row gap on touch screens). Passenger counts use plurals and hide zero groups ("3 adults", "1 infant").
+
+**Changed**
+- Dashboard: only a tile with something within 24 h gets the red border; phones show "2 urgent" under the number. Today's jobs: compact route with gateway codes ("LHR → …", full names in the tooltip), the flight on a small second line, and the arrival/departure icon.
+- Sidebar: larger logo with a "Booking portal" label.
+- Booking detail: the right column (Notes, History, Dates) is sticky on desktop. Definition lists stack the label above the value below `sm`.
+- Day sheet: amber left marker on jobs that still need a driver; Morning / Afternoon / Evening headings on every screen size. Phones get a one-line date strip ("‹ Tue 8 Dec ›", tap for the calendar), chips for Jobs and Need a driver (the chip toggles the unassigned filter) and a collapsed "By vehicle type", so the first job is visible at 390 x 844.
+- Phones: no pending badge next to the page title (the bottom tabs show it). The sync dot is a button that opens a sheet with the status, last sync, last run, "Sync now" and the Sync log link.
+- Cards and tables show "7 pax" (breakdown in the tooltip and on the detail page). Search placeholder is "Search bookings". Vehicle names keep "1–3" on one line (`formatVehicleName`). Pending cards have equal-width Accept / Open booking buttons. The drivers list defaults to "All drivers".
+- Tablets (768–1023 px): a fixed collapsed icon sidebar replaces the bottom tabs (booking detail keeps them, untouched), with the full top bar. Pending, Bookings and Day sheet cards show in two columns until `lg`.
+- Demo seed: DEMO-100012, a pending arrival whose pickup was two hours before seeding, to show "Pickup passed".
+- New dependencies: `react-day-picker` 10 and `date-fns` 4 (from `shadcn add calendar`). `npm audit --omit=dev` still lists only the accepted Prisma `effect` chain.
+
+**Removed**
+- Day sheet Print button, the print-only sheet, `@media print` styles, `data-print` attributes, and the lead name / phone fields that only the print sheet used.
+
+**Decisions**
+- Booking detail's action bar, its bottom tabs and the journey card's "Assign driver" button are unchanged, as asked. To keep that, the bottom tabs stay visible up to `lg` on booking detail only (the page sets `data-bottom-nav`; CSS on the sidebar wrapper picks it up).
+- The tablet icon rail is CSS-only (`sidebar-icon` custom variant): a JavaScript viewport check would show the full sidebar for a moment after load.
+- "Pickup passed" uses the first pickup, like the existing 24-hour rule.
+- Morning / Afternoon / Evening replace the per-hour headings on phones too, so the day sheet groups the same way everywhere.
+- Bookings and Pending show two-column cards on tablets rather than tables: at 768 px the tables cut routes down to a word or two.
+- Checked in headless Chrome at 360, 390, 768 and 1440 px in light and dark, on Dashboard, Pending, Day sheet, Bookings, Booking detail and Drivers. There was no horizontal scroll and no console errors, and 86 targeted checks passed. Signed-in pages were reached through a temporary local header-token bypass (no real sign-in, so no login alert email was sent); it was removed before committing. Type-check, lint and 154 tests pass.
+
 ## 2026-12-09: Light / Dark only, animated theme switch
 
 **Changed**

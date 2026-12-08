@@ -119,13 +119,17 @@ Never rely on colour alone: every status badge also shows its text label.
 
 ### App shell
 
-| | Mobile (< 1024) | Desktop (>= 1024) |
-|---|---|---|
-| Navigation | Top bar with menu button that opens the shadcn `Sheet` sidebar. Bottom tab bar for the four most used pages: Dashboard, Pending, Day sheet, Bookings | shadcn `Sidebar`, collapsible to icons |
-| Top bar | Page title, pending count badge, theme toggle | Breadcrumb, sync status chip, "Sync now", theme toggle, account menu |
-| Dialogs | `Drawer` (bottom sheet) | `Dialog` |
-| Tables | Card list, one card per row | `Table` with sorting, sticky header |
-| Primary action on detail pages | Sticky bottom action bar | Buttons in the page header |
+| | Phone (< 768) | Tablet (768–1023) | Desktop (>= 1024) |
+|---|---|---|---|
+| Navigation | Top bar menu button opens the shadcn `Sheet` sidebar. Bottom tab bar: Dashboard, Pending, Day sheet, Bookings | `Sidebar` fixed as the collapsed icon rail (44 px buttons). No bottom tabs, except on booking detail (under its action bar) | shadcn `Sidebar`, collapsible to icons |
+| Top bar | Page title, sync status dot (opens a sync sheet), theme toggle | Breadcrumb, sync status chip, "Sync now", theme toggle, account menu | Same as tablet, plus the sidebar toggle |
+| Dialogs | `Drawer` (bottom sheet) | `Drawer` | `Dialog` |
+| Tables | Card list, one card per row | Card list in two columns where tables would be cramped (Pending, Bookings, Day sheet); compact tables elsewhere | `Table` with sorting, sticky header |
+| Primary action on detail pages | Sticky bottom action bar | Sticky bottom action bar | Buttons in the page header |
+
+The tablet icon rail is pure CSS (the `sidebar-icon` custom variant in `globals.css` matches the collapsed state or a 768–1023 px viewport), so it is right on the first paint with no layout jump.
+
+Dates: pick them with `DateField` / `DatePopover` (`src/components/date-field.tsx`): the shadcn Calendar in a Popover, en-GB, weeks from Monday, shown as "8 Dec 2026". No native `<input type="date">` (it follows the browser locale, e.g. 12/08/2026). Passenger counts in lists show the total ("7 pax", `Pax` component, breakdown in the tooltip); vehicle names go through `formatVehicleName` so "1–3" never breaks.
 
 ## Responsive rules
 
@@ -134,7 +138,7 @@ Never rely on colour alone: every status badge also shows its text label.
 - Data tables turn into stacked cards below `md`. Each card shows: pickup time and date, status badge, route (from to to), passenger count, vehicle type, driver or "No driver".
 - Filters collapse into a "Filters" button that opens a `Sheet` on mobile; on desktop they sit in a toolbar above the table.
 - Long text (addresses, notes) wraps; refs and flight numbers never wrap.
-- Test every screen at 360, 768, 1024 and 1440 px in both themes before calling it done.
+- Test every screen at 360, 390, 768, 1024 and 1440 px in both themes before calling it done.
 
 ## Components (shadcn)
 

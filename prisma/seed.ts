@@ -5,7 +5,7 @@ import "dotenv/config";
 import { mapBookingResponse } from "@/connectors/holidaytaxis/mapper";
 import { PARTNER_CODE } from "@/connectors/holidaytaxis/sync";
 import { db } from "@/lib/db";
-import { addDays, dateInZone } from "@/lib/time";
+import { addDays, dateInZone, wallClock } from "@/lib/time";
 import { ensurePartner, saveBooking } from "@/modules/bookings/repo";
 import type { NormalizedNote } from "@/modules/bookings/types";
 
@@ -19,6 +19,8 @@ const today = dateInZone(now, "Europe/London");
 const tomorrow = addDays(today, 1);
 const inThreeDays = addDays(today, 3);
 const at = (day: string, hhmm: string) => `${day}T${hhmm}:00`;
+/** Local UK wall-clock time `minutes` from now (negative = in the past), "YYYY-MM-DDTHH:MM:00". */
+const fromNow = (minutes: number) => `${wallClock(new Date(now.getTime() + minutes * 60_000), "Europe/London").toISOString().slice(0, 16)}:00`;
 const utc = (minutesAgo: number) => new Date(now.getTime() - minutesAgo * 60_000).toISOString().slice(0, 19);
 
 // ───────────────────────── Drivers and vehicles ─────────────────────────
@@ -210,6 +212,13 @@ const demos: Demo[] = [
     lead: ["Ms", "Harper", "Quist", "211"], vehicle: ["Private Standard Car 1 - 3", "vehicle", 1], pax: [3, 0, 0], costs: [6200, 0, 0],
     departure: departureBlock(at(inThreeDays, "08:00"), at(inThreeDays, "11:25"), LHR, "BA306", origin("Paris Charles de Gaulle Airport", "CDG"), RITZ),
     bookedMinutesAgo: 20,
+  },
+  {
+    // Pending, pickup two hours ago: shows "Pickup passed", outside the 24-hour count.
+    ref: "DEMO-100012", bookingreference: "DM1A12", status: "PCON", bookingtype: "Arrival",
+    lead: ["Mr", "Jamie", "Osei", "212"], vehicle: ["Private Standard Car 1 - 3", "vehicle", 1], pax: [1, 0, 0], costs: [5200, 0, 0],
+    arrival: arrivalBlock(fromNow(-120), LGW, "BA2641", origin("Rome Fiumicino Airport", "FCO"), SOUTHBANK),
+    bookedMinutesAgo: 60 * 5,
   },
 ];
 

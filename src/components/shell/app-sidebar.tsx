@@ -20,7 +20,8 @@ import {
 import { isActive, NAV_ITEMS, type NavBadge } from "./nav";
 import { WithPathname } from "./with-pathname";
 
-// Desktop (>= lg): collapsible sidebar. Below lg the same content opens in a Sheet from the top bar.
+// Desktop (>= lg): collapsible sidebar. Tablets (md to lg): always the icon rail (sidebar-icon variant).
+// Phones (< md): the same content opens in a Sheet from the top bar.
 // Active item uses the sidebar-primary token (purple pill in light, white pill in dark).
 
 export function AppSidebar({
@@ -41,11 +42,11 @@ export function AppSidebar({
           onClick={() => isMobile && setOpenMobile(false)}
           aria-label="Excelsior Cars London, dashboard"
         >
-          <BrandLogo className="h-16 group-data-[collapsible=icon]:hidden" />
-          <BrandLogo
-            compact
-            className="hidden group-data-[collapsible=icon]:flex"
-          />
+          <span className="flex flex-col items-center gap-1.5 sidebar-icon:hidden">
+            <BrandLogo className="h-20 w-full" />
+            <span className="text-xs font-medium tracking-wide text-sidebar-foreground/70">Booking portal</span>
+          </span>
+          <BrandLogo compact className="hidden sidebar-icon:flex" />
         </Link>
       </SidebarHeader>
 
@@ -63,7 +64,7 @@ export function AppSidebar({
                           asChild
                           isActive={active}
                           tooltip={item.label}
-                          className="min-h-11 data-active:bg-sidebar-primary data-active:text-sidebar-primary-foreground lg:min-h-9"
+                          className="min-h-11 data-active:bg-sidebar-primary data-active:text-sidebar-primary-foreground md:max-lg:size-11! md:max-lg:justify-center lg:min-h-9"
                         >
                           <Link
                             href={item.href}
@@ -74,6 +75,12 @@ export function AppSidebar({
                             <span>{item.label}</span>
                           </Link>
                         </SidebarMenuButton>
+                        {/* Icon rail: the count sits on the icon instead (the badge on the right is hidden there). */}
+                        {item.badge && badges[item.badge] ? (
+                          <span className="pointer-events-none absolute -top-1 left-5 hidden scale-90 sidebar-icon:block md:max-lg:left-6">
+                            {badges[item.badge]}
+                          </span>
+                        ) : null}
                         {item.badge && badges[item.badge] ? (
                           <SidebarMenuBadge className="top-1/2! -translate-y-1/2 peer-data-active/menu-button:text-sidebar-primary-foreground">
                             {badges[item.badge]}
@@ -94,7 +101,8 @@ export function AppSidebar({
           {mobileFooter}
         </SidebarFooter>
       ) : null}
-      <SidebarRail />
+      {/* No rail on tablets: the icon form is fixed there. */}
+      <SidebarRail className="max-lg:hidden" />
     </Sidebar>
   );
 }

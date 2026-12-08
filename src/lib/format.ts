@@ -75,10 +75,46 @@ export function formatMoney(minor: number, decimalPlaces: number, currency: stri
   }
 }
 
-/** "2 A, 1 C, 1 I" (adults, children, infants; zero groups left out except adults). */
+function plural(n: number, one: string, many: string) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+/** "3 adults", "2 adults, 1 child, 1 infant": zero groups left out, adults always shown. */
 export function formatPax(adults: number, children: number, infants: number): string {
-  const parts = [`${adults} A`];
-  if (children) parts.push(`${children} C`);
-  if (infants) parts.push(`${infants} I`);
+  const parts = [plural(adults, "adult", "adults")];
+  if (children) parts.push(plural(children, "child", "children"));
+  if (infants) parts.push(plural(infants, "infant", "infants"));
   return parts.join(", ");
+}
+
+/** "7 pax": the total, for cards and tables (the breakdown is in formatPax). */
+export function formatPaxTotal(adults: number, children: number, infants: number): string {
+  return `${adults + children + infants} pax`;
+}
+
+const WJ = "\u2060"; // word joiner: no line break either side of the dash
+
+/** "Private Standard Car 1 - 3" -> "Private Standard Car 1–3", never broken across lines at the range. */
+export function formatVehicleName(name: string): string;
+export function formatVehicleName(name: string | null): string | null;
+export function formatVehicleName(name: string | null): string | null {
+  if (!name) return name;
+  return name.replace(/(\d+)\s*[-–]\s*(\d+)/g, `$1${WJ}–${WJ}$2`);
+}
+
+/**
+ * A passenger phone as received from the partner, shown like driver phones: "+44 7700 900204".
+ * UK numbers are grouped; others keep their digits with a leading "+"; anything unparseable is shown as is.
+ */
+export function formatPassengerPhone(raw: string): string {
+  const digits = raw.replace(/[^\d+]/g, "");
+  const e164 = digits.startsWith("+") ? digits : digits.startsWith("00") ? `+${digits.slice(2)}` : digits.startsWith("0") ? `+44${digits.slice(1)}` : `+${digits}`;
+  if (!/^\+[1-9]\d{7,14}$/.test(e164)) return raw;
+  const uk = /^\+44(\d{4})(\d{6})$/.exec(e164);
+  return uk ? `+44 ${uk[1]} ${uk[2]}` : e164;
+}
+
+/** Dialable form for tel: links. */
+export function telHref(raw: string): string {
+  return `tel:${raw.replace(/[^\d+]/g, "")}`;
 }

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { requireUser } from "@/lib/auth/session";
-import { formatPax, formatTravel } from "@/lib/format";
+import { formatPax, formatPaxTotal, formatTravel, formatVehicleName } from "@/lib/format";
 import { listGateways, PAGE_SIZE, searchBookings } from "@/modules/bookings/search";
 import { BookingsFilters } from "./filters";
 import { parseFilters } from "./params";
@@ -35,8 +35,9 @@ async function Bookings({ searchParams }: { searchParams: PageProps<"/bookings">
     from: r.from,
     to: r.to,
     extraJourneys: Math.max(0, r.journeys - 1),
-    pax: formatPax(r.adults, r.children, r.infants),
-    vehicleName: r.vehicleName,
+    pax: formatPaxTotal(r.adults, r.children, r.infants),
+    paxDetail: formatPax(r.adults, r.children, r.infants),
+    vehicleName: formatVehicleName(r.vehicleName),
     leadName: r.leadName,
     driverName: r.driverName,
     hasOpenQuery: r.hasOpenQuery,

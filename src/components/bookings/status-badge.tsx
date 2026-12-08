@@ -1,4 +1,4 @@
-import { AlarmClock } from "lucide-react";
+import { AlarmClock, CircleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // Status colours and labels from docs/07-design-system.md. Text label always shown, never colour alone.
@@ -45,6 +45,28 @@ export function SoonBadge({ className }: { className?: string }) {
       Within 24 h
     </span>
   );
+}
+
+/** Pending booking whose first pickup is already in the past: red, kept apart from "Within 24 h". */
+export function PassedBadge({ className }: { className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-6 shrink-0 items-center gap-1 rounded-full bg-destructive px-2.5 text-xs font-semibold whitespace-nowrap text-white",
+        className,
+      )}
+    >
+      <CircleAlert className="size-3.5" aria-hidden />
+      Pickup passed
+    </span>
+  );
+}
+
+/** "Within 24 h" or "Pickup passed", or nothing. */
+export function TimingBadge({ passed, urgent, className }: { passed: boolean; urgent: boolean; className?: string }) {
+  if (passed) return <PassedBadge className={className} />;
+  if (urgent) return <SoonBadge className={className} />;
+  return null;
 }
 
 /** Outline "No driver" badge (docs/07-design-system.md: unassigned driver). */

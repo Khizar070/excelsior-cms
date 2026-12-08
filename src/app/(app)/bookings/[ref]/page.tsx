@@ -12,13 +12,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { refreshNotes, queryContext } from "@/connectors/holidaytaxis/booking-ops";
 import { queryType } from "@/connectors/holidaytaxis/requests";
 import { requireUser } from "@/lib/auth/session";
-import { formatMoney, formatPax, formatSystem, formatTravel } from "@/lib/format";
+import { formatMoney, formatPassengerPhone, formatPax, formatPaxTotal, formatSystem, formatTravel, formatVehicleName, telHref } from "@/lib/format";
 import { getBookingDetail, getNotes, type BookingDetail } from "@/modules/bookings/detail";
 import { journeyAssignModels } from "@/modules/dispatch/assign-model";
 import { fleetOptions, type FleetOptions } from "@/modules/dispatch/fleet";
 import { sendState } from "@/modules/dispatch/status";
 import type { AssignModel } from "@/modules/dispatch/assign-model";
-import { BOOKING_TYPE_LABEL, JOURNEY_LABEL, dropoffPlace, pickupPlace, transportLine } from "@/modules/bookings/present";
+import { BOOKING_TYPE_LABEL, JOURNEY_LABEL, dropoffPlace, extrasOf, formatExtras, pickupPlace, seatCount, transportLine } from "@/modules/bookings/present";
 import { AddNote } from "./add-note";
 import { BookingActions, type ActionsModel } from "./booking-actions";
 
@@ -65,10 +65,12 @@ async function Detail({ params }: { params: PageProps<"/bookings/[ref]">["params
           status: b.status,
           typeLabel: BOOKING_TYPE_LABEL[b.bookingType] ?? b.bookingType,
           leadName: b.leadName,
-          pax: formatPax(b.adults, b.children, b.infants),
-          vehicleName: b.vehicleName,
+          pax: formatPaxTotal(b.adults, b.children, b.infants),
+          paxDetail: formatPax(b.adults, b.children, b.infants),
+          vehicleName: formatVehicleName(b.vehicleName),
           pickupLabel: formatTravel(b.firstPickupAt),
           urgent: false,
+          passed: false,
           journeys: first
             ? [{ kindLabel: JOURNEY_LABEL[first.kind], pickupLabel: formatTravel(first.pickupAt), from: pickupPlace(first), to: dropoffPlace(first), transport: null }]
             : [],
@@ -98,7 +100,8 @@ async function Detail({ params }: { params: PageProps<"/bookings/[ref]">["params
   };
 
   return (
-    <div className="flex flex-col gap-4 pb-24 lg:pb-0">
+    // data-bottom-nav: keeps the bottom tab bar (and the room for it) up to lg on this page; see BottomTabs.
+    <div data-bottom-nav className="flex flex-col gap-4 pb-24 lg:pb-0">
       <Header b={b} actions={<BookingActions model={model} fleet={fleet} />} />
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-4">
@@ -121,7 +124,8 @@ async function Detail({ params }: { params: PageProps<"/bookings/[ref]">["params
           <VehicleExtras b={b} />
           <Price b={b} />
         </div>
-        <div className="flex min-w-0 flex-col gap-4">
+        {/* Notes, history and dates stay in view while the journeys scroll (desktop). */}
+        <div className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-[4.5rem] lg:max-h-[calc(100svh-6rem)] lg:self-start lg:overflow-y-auto lg:overscroll-contain lg:p-px">
           <Suspense fallback={<NotesSkeleton />}>
             <Notes bookingId={b.id} bookingRef={b.partnerRef} />
           </Suspense>
@@ -197,8 +201,9 @@ function Section({ title, children, action }: { title: string; children: ReactNo
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
+  // Below sm the label sits above a full-width value; side by side from sm.
   return (
-    <div className="grid grid-cols-[7.5rem_1fr] gap-2">
+    <div className="grid gap-0.5 sm:grid-cols-[7.5rem_1fr] sm:gap-2">
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="min-w-0 break-words">{children}</dd>
     </div>
@@ -247,7 +252,7 @@ function Mono({ children }: { children: ReactNode }) {
 function JourneyCard({ j, allocations, assign, fleet }: { j: Journey; allocations: Allocation[]; assign?: AssignModel; fleet: FleetOptions }) {
   const transport = transportLine(j);
   const newPickup = !!(j.newPickupLocation || j.newPickupAddress1);
-  const extras = Array.isArray(j.optionalExtrasJson) ? (j.optionalExtrasJson as { extra?: string; quantity?: number }[]) : [];
+  const extras = extrasOf(j.optionalExtrasJson);
 
   return (
     <Section title={JOURNEY_LABEL[j.kind]} action={assign ? <AssignButton model={assign} fleet={fleet} size="sm" /> : undefined}>
@@ -298,7 +303,7 @@ function JourneyCard({ j, allocations, assign, fleet }: { j: Journey; allocation
         )}
         {j.additionalInfo ? <Row label="Info">{j.additionalInfo}</Row> : null}
         {extras.length ? (
-          <Row label="Extras">{extras.map((e) => `${e.quantity ?? 1} x ${e.extra ?? "Extra"}`).join(", ")}</Row>
+          <Row label="Extras">{extras.map((e) => `${e.quantity} × ${e.name}`).join(", ")}</Row>
         ) : null}
         <Row label="Driver">
           {allocations.length ? (
@@ -335,16 +340,18 @@ function Passengers({ b }: { b: BookingDetail }) {
         <Row label="Lead">{name ?? "Not given"}</Row>
         <Row label="Phone">
           {b.leadPhone ? (
-            <a href={`tel:${b.leadPhone.replace(/[^\d+]/g, "")}`} className="inline-flex min-h-11 items-center gap-1.5 text-link hover:underline lg:min-h-0">
-              <Phone className="size-3.5" aria-hidden />
-              {b.leadPhone}
+            // The tap target grows into the row gap (-my/py) so it does not push the value below its label.
+            <a href={telHref(b.leadPhone)} className="-my-3 inline-flex items-center gap-1.5 py-3 font-mono text-link hover:underline lg:my-0 lg:py-0">
+              <Phone className="size-3.5 shrink-0" aria-hidden />
+              {formatPassengerPhone(b.leadPhone)}
             </a>
           ) : (
             "Not given"
           )}
         </Row>
         <Row label="Passengers">
-          {b.adults} adults, {b.children} children, {b.infants} infants
+          {formatPax(b.adults, b.children, b.infants)}
+          <span className="text-muted-foreground"> ({formatPaxTotal(b.adults, b.children, b.infants)})</span>
         </Row>
         {b.language ? <Row label="Language">{b.language.toUpperCase()}</Row> : null}
       </dl>
@@ -353,10 +360,11 @@ function Passengers({ b }: { b: BookingDetail }) {
 }
 
 function VehicleExtras({ b }: { b: BookingDetail }) {
-  const extras = b.journeys.flatMap((j) =>
-    Array.isArray(j.optionalExtrasJson) ? (j.optionalExtrasJson as { extra?: string; quantity?: number }[]) : [],
-  );
-  const seats = extras.filter((e) => /seat|booster/i.test(e.extra ?? ""));
+  // Extras belong to each journey: a return transfer can need a seat both ways, so group per journey.
+  const perJourney = b.journeys
+    .map((j) => ({ id: j.id, label: JOURNEY_LABEL[j.kind], items: extrasOf(j.optionalExtrasJson) }))
+    .filter((g) => g.items.length);
+  const seats = seatCount(perJourney.flatMap((g) => g.items));
   const units =
     b.unitCount != null
       ? b.unitType === "passenger"
@@ -366,16 +374,25 @@ function VehicleExtras({ b }: { b: BookingDetail }) {
   return (
     <Section title="Vehicle and extras">
       <dl className="flex flex-col gap-2">
-        <Row label="Vehicle">{b.vehicleName ?? "Not given"}</Row>
+        <Row label="Vehicle">{formatVehicleName(b.vehicleName) ?? "Not given"}</Row>
         {units ? <Row label="Units">{units}</Row> : null}
         <Row label="Extras">
-          {extras.length ? extras.map((e) => `${e.quantity ?? 1} x ${e.extra ?? "Extra"}`).join(", ") : "None"}
+          {perJourney.length === 0
+            ? "None"
+            : b.journeys.length === 1
+              ? formatExtras(perJourney[0]!.items)
+              : perJourney.map((g, i) => (
+                  <span key={g.id}>
+                    {i > 0 ? <span className="text-muted-foreground"> · </span> : null}
+                    <span className="whitespace-nowrap">{g.label}:</span> {formatExtras(g.items)}
+                  </span>
+                ))}
         </Row>
       </dl>
-      {seats.length ? (
+      {seats > 0 ? (
         <p className="flex items-center gap-2 rounded-lg bg-status-new px-3 py-2 font-semibold text-status-new-foreground">
-          <Baby className="size-4" aria-hidden />
-          Child seat needed: {seats.map((s) => `${s.quantity ?? 1} x ${s.extra}`).join(", ")}
+          <Baby className="size-4 shrink-0" aria-hidden />
+          {seats} child {seats === 1 ? "seat" : "seats"} needed
         </p>
       ) : null}
     </Section>

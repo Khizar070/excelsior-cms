@@ -1,7 +1,7 @@
 // Journeys as "jobs" (one pickup each) for the dashboard and, later, the day sheet.
 import type { BookingStatus, Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
-import { dropoffPlace, hasChildSeat, JOURNEY_LABEL, pickupPlace, transportLine, transportNumber } from "./present";
+import { dropoffPlace, dropoffShort, hasChildSeat, JOURNEY_LABEL, pickupPlace, pickupShort, transportLine, transportNumber } from "./present";
 
 /** Statuses that are (or will be) work for a driver. Cancellations are not jobs. */
 export const JOB_STATUSES: BookingStatus[] = ["PCON", "ACON", "PAMM", "AAMM"];
@@ -11,11 +11,15 @@ export interface Job {
   bookingId: string;
   ref: string;
   status: BookingStatus;
+  kind: "arrival" | "departure" | "tailormade";
   kindLabel: string;
   /** Local travel time (wall-clock fields in UTC, see lib/time.ts) */
   pickupAt: Date | null;
   from: string;
   to: string;
+  /** Compact route ends: gateway codes where the place is a gateway ("LHR") */
+  fromShort: string;
+  toShort: string;
   transport: string | null;
   transportNumber: string | null;
   adults: number;
@@ -46,10 +50,13 @@ export function toJob(j: JourneyWithBooking): Job {
     bookingId: b.id,
     ref: b.partnerRef,
     status: b.status,
+    kind: j.kind,
     kindLabel: JOURNEY_LABEL[j.kind],
     pickupAt: j.pickupAt,
     from: pickupPlace(j),
     to: dropoffPlace(j),
+    fromShort: pickupShort(j),
+    toShort: dropoffShort(j),
     transport: transportLine(j),
     transportNumber: transportNumber(j),
     adults: b.adults,

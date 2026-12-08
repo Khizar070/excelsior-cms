@@ -58,6 +58,8 @@ export function DriversView({ rows, q, show, filtered }: { rows: DriverRow[]; q:
       <FleetToolbar
         q={q}
         show={show}
+        noun="drivers"
+        defaultShow="all"
         searchLabel="Search name, phone or licence"
         action={
           <Button className="min-h-11 lg:min-h-9" onClick={() => setEditing("new")}>
