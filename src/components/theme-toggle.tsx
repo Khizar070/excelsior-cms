@@ -1,49 +1,26 @@
 "use client";
 
-import { Monitor, Moon, Sun } from "lucide-react";
-import { useTheme } from "next-themes";
+import { Moon, Sun } from "lucide-react";
+import type { MouseEvent } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { centreOf, useThemeSwitch } from "@/components/use-theme-switch";
 
-const options = [
-  { value: "light", label: "Light", Icon: Sun },
-  { value: "dark", label: "Dark", Icon: Moon },
-  { value: "system", label: "System", Icon: Monitor },
-] as const;
-
-/** Theme switch for the top bar: Light / Dark / System. */
+/** Top bar theme switch: one icon button that flips between Light and Dark. */
 export function ThemeToggle() {
-  const { theme, setTheme } = useTheme();
+  const { theme, switchTheme } = useThemeSwitch();
+  const label = theme === null ? "Switch theme" : theme === "dark" ? "Switch to light theme" : "Switch to dark theme";
+
+  function onClick(e: MouseEvent<HTMLButtonElement>) {
+    // detail is 0 when the button is pressed from the keyboard: grow from the button's centre instead.
+    const origin = e.detail > 0 ? { x: e.clientX, y: e.clientY } : centreOf(e.currentTarget);
+    switchTheme(document.documentElement.classList.contains("dark") ? "light" : "dark", origin);
+  }
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        {/* Icons swap by CSS on the .dark class, so server and client markup match (no hydration flash). */}
-        <Button variant="ghost" size="icon" className="size-11" aria-label="Change theme">
-          <Sun className="size-5 dark:hidden" aria-hidden />
-          <Moon className="hidden size-5 dark:block" aria-hidden />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-40">
-        <DropdownMenuLabel>Theme</DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
-          {options.map(({ value, label, Icon }) => (
-            <DropdownMenuRadioItem key={value} value={value} className="min-h-11">
-              <Icon className="size-4" aria-hidden />
-              {label}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <Button variant="ghost" size="icon" className="size-11" aria-label={label} title={label} onClick={onClick}>
+      {/* Icons swap by CSS on the .dark class, so server and client markup match (no hydration flash). */}
+      <Moon className="size-5 dark:hidden" aria-hidden />
+      <Sun className="hidden size-5 dark:block" aria-hidden />
+    </Button>
   );
 }

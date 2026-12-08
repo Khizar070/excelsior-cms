@@ -41,12 +41,22 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       suppressHydrationWarning
       className={`${spaceGrotesk.variable} ${spaceMono.variable} h-full antialiased`}
     >
+      <head>
+        {/* Runs before next-themes' script: a saved "system" (or anything but light/dark) from the old
+            three-way switch becomes "light", so it is not applied as an unknown class. */}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `try{var t=localStorage.getItem("theme");if(t&&t!=="light"&&t!=="dark")localStorage.setItem("theme","light")}catch(e){}`,
+          }}
+        />
+      </head>
       {/* suppressHydrationWarning: browser extensions add attributes to <body> before React loads. */}
       <body className="flex min-h-full flex-col" suppressHydrationWarning>
         <ThemeProvider
           attribute="class"
-          defaultTheme="system"
-          enableSystem
+          themes={["light", "dark"]}
+          defaultTheme="light"
+          enableSystem={false}
           disableTransitionOnChange
         >
           <TooltipProvider delayDuration={300}>{children}</TooltipProvider>

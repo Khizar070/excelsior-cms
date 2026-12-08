@@ -1,10 +1,9 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, LogOut, Monitor, Moon, Send, Sun } from "lucide-react";
+import { Loader2, LogOut, Moon, Send, Sun } from "lucide-react";
 import { unstable_rethrow } from "next/navigation";
-import { useTheme } from "next-themes";
-import { useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
+import { useRef, useState, useTransition, type ReactNode } from "react";
 import { useForm, useWatch, type FieldValues, type Path, type UseFormRegister } from "react-hook-form";
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -12,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { centreOf, useThemeSwitch, type AppTheme, type SwitchOrigin } from "@/components/use-theme-switch";
 import type { AccountResult } from "@/lib/auth/account";
 import { cn } from "@/lib/utils";
 import {
@@ -235,24 +235,33 @@ export function SignOutEverywhereButton() {
 const THEMES = [
   { value: "light", label: "Light", Icon: Sun },
   { value: "dark", label: "Dark", Icon: Moon },
-  { value: "system", label: "System", Icon: Monitor },
-] as const;
+] as const satisfies readonly { value: AppTheme; label: string; Icon: typeof Sun }[];
 
 export function AppearanceForm() {
-  const { theme, setTheme } = useTheme();
-  // The stored theme is only known in the browser; render no selection until mounted.
-  const mounted = useSyncExternalStore(
-    () => () => {},
-    () => true,
-    () => false,
-  );
+  // theme is null until mounted (the stored choice is only known in the browser): no selection until then.
+  const { theme, switchTheme } = useThemeSwitch();
+  // Where the pointer went down, so the new theme grows from the click; keyboard changes use the option's centre.
+  const pointer = useRef<SwitchOrigin | null>(null);
+
+  function onValueChange(value: string) {
+    const next: AppTheme = value === "dark" ? "dark" : "light";
+    const origin = pointer.current ?? centreOf(document.getElementById(`theme-${next}`)?.closest("label") ?? null);
+    pointer.current = null;
+    switchTheme(next, origin);
+  }
 
   return (
     <RadioGroup
-      value={mounted ? (theme ?? "system") : ""}
-      onValueChange={setTheme}
+      value={theme ?? ""}
+      onValueChange={onValueChange}
+      onPointerDown={(e) => {
+        pointer.current = { x: e.clientX, y: e.clientY };
+      }}
+      onKeyDownCapture={() => {
+        pointer.current = null;
+      }}
       aria-label="Theme"
-      className="grid grid-cols-3 gap-2"
+      className="grid grid-cols-2 gap-2"
     >
       {THEMES.map(({ value, label, Icon }) => (
         <Label

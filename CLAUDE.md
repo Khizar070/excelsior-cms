@@ -32,7 +32,7 @@ Next.js, TypeScript, Tailwind CSS, shadcn/ui, lucide-react, next-themes, Prisma 
 - Mobile first: build at 360 px, then add `md:`/`lg:` layouts. No horizontal page scroll.
 - Use shadcn/ui components and theme tokens; no hard-coded colours in components.
 - Font Space Grotesk (UI) and Space Mono (refs, flight numbers, plates) via next/font/google.
-- Brand purple `#60198A`, white `#FFFFFF`. Light and dark themes with a toggle (Light / Dark / System) in the top bar.
+- Brand purple `#60198A`, white `#FFFFFF`. Two themes only, Light and Dark (no System option): a single icon button in the top bar switches between them with a circular reveal from the click point (View Transitions API; instant under reduced motion). Details in docs/07-design-system.md.
 - Tables become cards below `md`. Dialogs become drawers below `lg`.
 - Every screen has loading (skeleton), empty and error states.
 

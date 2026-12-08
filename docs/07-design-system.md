@@ -91,10 +91,15 @@ Never rely on colour alone: every status badge also shows its text label.
 
 ## Theme switching
 
-- Use `next-themes` with `attribute="class"`, options Light, Dark and System. Default: System.
-- Toggle in the top bar on every page (icon button with a dropdown: Light / Dark / System) and in Settings.
-- Choice is saved and survives reloads. No flash of the wrong theme on load (`suppressHydrationWarning` on `<html>`).
-- Theme change must not reflow the layout.
+- Two themes only: Light and Dark. There is no System option (decided 2026-12-09).
+- `next-themes` with `attribute="class"`, `themes={["light", "dark"]}`, `enableSystem={false}`, `defaultTheme="light"`. The choice is saved in `localStorage` (`theme`) and survives reloads and visits.
+- A saved value other than `light` or `dark` (such as `system` from the old three-way switch) is rewritten to `light` by a small inline script in `<head>` of `app/layout.tsx`, which runs before next-themes' own script.
+- Top bar (desktop and mobile) and the login page: `ThemeToggle`, one icon button, no dropdown. It shows a moon in Light and a sun in Dark (swapped by CSS on `.dark`, so no hydration flash), and its `aria-label` names the theme it will switch to ("Switch to dark theme" / "Switch to light theme").
+- Settings > Appearance: a two-option radio group, Light and Dark.
+- Switch animation: the new theme spreads out as a circle from the click point. All switching goes through `useThemeSwitch()` (`src/components/use-theme-switch.ts`), which sets `--x` / `--y` (px) on `<html>` and calls `document.startViewTransition(() => flushSync(() => setTheme(next)))`, so the class changes inside the transition. `globals.css` turns off the default fade on `::view-transition-old(root)` / `::view-transition-new(root)`, keeps the old view below the new one, and animates the new view from `clip-path: circle(0% at var(--x) var(--y))` to `circle(150% at var(--x) var(--y))`, 0.4 s ease-in-out.
+- Keyboard switches (no pointer position) grow from the centre of the button or option.
+- Without `startViewTransition`, or with `prefers-reduced-motion: reduce`, the theme switches instantly with no animation.
+- No flash of the wrong theme on load (`suppressHydrationWarning` on `<html>`). Theme change must not reflow the layout.
 
 ## Typography
 

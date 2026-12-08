@@ -17,7 +17,7 @@ What each screen shows and does. Visual rules (colours, components, responsive b
 
 Mobile bottom tabs: Dashboard, Pending, Day sheet, Bookings. The rest live in the menu sheet.
 
-Top bar on every page: sync status chip ("Synced 12 min ago", amber after 90 min, red after 3 h or on failure), "Sync now" button, theme toggle, account menu (Settings, Log out).
+Top bar on every page: sync status chip ("Synced 12 min ago", amber after 90 min, red after 3 h or on failure), "Sync now" button, theme toggle, account menu (Settings, Log out). The theme toggle is one icon button (moon in Light, sun in Dark) that switches straight to the other theme with a circular reveal from the click point; on mobile it sits next to the sync status dot.
 
 ---
 
@@ -124,7 +124,7 @@ Purpose: plan and print a day.
 
 - Profile: name, email, change password.
 - Security: set up 2FA (QR code, verify code, recovery codes), active session info.
-- Appearance: theme Light / Dark / System.
+- Appearance: theme Light / Dark.
 - Integration (read-only): environment (Staging / Production), API version, last successful sync, server outbound IP (helps with whitelisting).
 - Alerts: email address for alerts (default info@excelsiorcarslondon.co.uk).
-- Built (task 07): two columns from `lg`, one below. Profile (changing the email needs the current password); password change (current + new + repeat, then every session ends and the browser goes to `/login`); appearance (Light / Dark / System, stored in the browser); two-factor setup in a Dialog (Drawer below `lg`): QR code plus the key as text, first code turns it on, the 10 recovery codes are shown once with a copy button; "New recovery codes" and "Turn off" (password + code) accept an app code or a recovery code; session facts and "Sign out on every device"; alert address with "Send a test email"; integration facts (environment, API version, last successful sync, outbound IP from api.ipify.org cached 6 h, and whether the job secret, SMTP and Sentry are set; never their values). Every security change emails the alert address.
+- Built (task 07): two columns from `lg`, one below. Profile (changing the email needs the current password); password change (current + new + repeat, then every session ends and the browser goes to `/login`); appearance (Light / Dark, stored in the browser; changed 2026-12-09 from Light / Dark / System, and switching uses the same circular reveal as the top bar); two-factor setup in a Dialog (Drawer below `lg`): QR code plus the key as text, first code turns it on, the 10 recovery codes are shown once with a copy button; "New recovery codes" and "Turn off" (password + code) accept an app code or a recovery code; session facts and "Sign out on every device"; alert address with "Send a test email"; integration facts (environment, API version, last successful sync, outbound IP from api.ipify.org cached 6 h, and whether the job secret, SMTP and Sentry are set; never their values). Every security change emails the alert address.

@@ -2,6 +2,24 @@
 
 Every change, fix and decision, newest first. One entry per task or fix, with the date, what was added or changed, bugs found and fixed, and decisions with the reason. Details and test evidence are in `PROGRESS.md`; this file is the short record.
 
+## 2026-12-09: Light / Dark only, animated theme switch
+
+**Changed**
+- Theme choice is Light or Dark; the System option is gone everywhere. next-themes: `enableSystem={false}`, `defaultTheme="light"`, `themes={["light", "dark"]}`; the choice is still saved in `localStorage`.
+- Top bar toggle (desktop, mobile and login page) is now a single icon button with no dropdown: moon in Light, sun in Dark, `aria-label` "Switch to dark theme" / "Switch to light theme".
+- Settings > Appearance offers two options, Light and Dark.
+- New theme spreads as a circle from the click point: `useThemeSwitch()` (`src/components/use-theme-switch.ts`) sets `--x` / `--y` and wraps `setTheme` in `document.startViewTransition` with `flushSync`; `globals.css` holds the `::view-transition-*` rules (0.4 s ease-in-out clip-path circle). Keyboard switches grow from the control's centre.
+- Instant switch, no animation, without View Transitions support or with `prefers-reduced-motion`.
+- Sonner toasts follow the resolved theme (they defaulted to `system`).
+
+**Bug avoided**
+- With `enableSystem` off, next-themes would apply a saved `system` value as a literal class on `<html>`. An inline script in `<head>` rewrites any saved value other than `light` / `dark` to `light` before next-themes runs.
+
+**Decisions**
+- Two themes only: a single tap to switch is quicker for staff than a three-way menu, and the dark theme is a deliberate brand choice rather than an OS preference.
+- Checked in headless Chrome at 1440 px and 360 px through the real `TopBar` and `AppearanceForm` (temporary local page, not committed) and on `/login`: "system" falls back to light, the class changes inside the transition, the origin matches the click, dark survives a reload with no light frame, reduced motion and missing `startViewTransition` switch instantly, no console errors, no horizontal scroll.
+- Not changed: the `themeColor` viewport metadata still follows the OS colour scheme for the mobile browser bar.
+
 ## 2026-12-08: nodemailer 10 upgrade
 
 **Changed**
