@@ -1,8 +1,10 @@
 # Deployment on Hostinger Business
 
+The current step-by-step guide (build and start commands, variables, first run, cron) is `DEPLOY.md`. This file keeps the background and the VPS fallback.
+
 1. Create the subdomain `cms.excelsiorcarslondon.co.uk` in hPanel and enable SSL.
 2. Create the MySQL database and user in hPanel. Put the connection string in `DATABASE_URL`.
-3. Create the Node.js app for the subdomain (connect the GitHub repo if hPanel offers it, otherwise upload the build). Node LTS. Build `npm ci && npx prisma migrate deploy && npm run build`, start `npm start`.
+3. Create the Node.js app for the subdomain (connect the GitHub repo if hPanel offers it, otherwise upload the build). Node LTS. Build `npm run build` (runs `prisma generate`, `prisma migrate deploy`, `next build`), start `npm start`.
 4. Add all environment variables from 03-architecture.md in the app settings.
 5. Add an hourly cron job in hPanel:
    `curl -fsS -X POST -H "x-job-secret: <JOB_SECRET>" https://cms.excelsiorcarslondon.co.uk/api/jobs/sync`
@@ -13,14 +15,15 @@
 ## Hostinger deployment checklist (task 07, 8 Dec 2026)
 
 **Build and start** (Node.js app in hPanel, Node 22 LTS or newer)
-- Build command: `npm ci && npx prisma migrate deploy && npm run build`
-- Start command: `npm start` (Next.js listens on the `PORT` hPanel provides)
+- Build command: `npm run build` (since 11 Dec 2026 it runs `prisma generate`, `prisma migrate deploy` and `next build`)
+- Start command: `npm start` (`scripts/start.mjs` runs `next start -p $PORT`)
 - `npm ci` must install dev dependencies (prisma CLI, tsx): do not set `NODE_ENV=production` for the install step, or use `npm ci --include=dev`.
 
 **Environment variables** (hPanel app settings; names as in 03-architecture.md and `.env.example`)
 - Required: `APP_URL`, `AUTH_SECRET` (32+ chars), `JOB_SECRET` (long random), `DATABASE_URL`, `HTX_BASE_URL`, `HTX_API_KEY`, `HTX_VERSION=2026-A`, `HTX_USE_MOCK=false`, `HTX_CONTRACT_START`, `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `ALERT_EMAIL_FROM`, `ALERT_EMAIL_TO`.
 - Optional: `SYNC_OVERLAP_HOURS` (2), `DATA_RETENTION_MONTHS` (12), `TZ_DISPLAY`, `SENTRY_DSN` (empty = off; it is read at build time for the browser too, so rebuild after changing it).
-- Once only: `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME` for `npm run db:seed-admin`, then delete `ADMIN_PASSWORD`.
+- Auth.js: `AUTH_URL` (public URL), `AUTH_TRUST_HOST=true`.
+- Once only: `ADMIN_EMAIL`, `ADMIN_NAME` for `npm run db:seed-admin`. Leave `ADMIN_PASSWORD` unset: the script asks for it with hidden input.
 
 **First run**
 1. `npm run db:seed-admin` over SSH, sign in, turn on 2FA in Settings and store the recovery codes.

@@ -1,0 +1,105 @@
+# Deploying to Hostinger (Node.js Web App, GitHub)
+
+Step-by-step for the Hostinger Business plan. Background, the fixed-IP question and the VPS fallback are in `10-deployment.md`.
+
+## 1. Before the first deploy
+
+1. hPanel: create the subdomain `cms.excelsiorcarslondon.co.uk` and turn on SSL.
+2. hPanel > Databases: create a MySQL database and user. Note the connection string:
+   `mysql://USER:PASSWORD@HOST:3306/DATABASE` (URL-encode special characters in the password).
+3. Generate two long random secrets, one for `AUTH_SECRET` and one for `JOB_SECRET`:
+   `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`
+
+## 2. Create the Node.js app
+
+hPanel > Websites > Add website > Node.js app > Import from GitHub, then pick the `excelsior-cms` repository, branch `main`.
+
+| Setting | Value |
+| --- | --- |
+| Framework | Next.js |
+| Node version | 22 |
+| Package manager | npm |
+| Build command | `npm run build` |
+| Start command | `npm start` |
+| Root directory | repository root |
+
+What the scripts do:
+- `npm run build` runs `prisma generate`, then `prisma migrate deploy` (applies new migrations to the production database), then `next build`. So `DATABASE_URL` must be set **before** the first build, and every deploy migrates the database before the new code goes live. A failed migration fails the build, and the running version stays up.
+- `npm start` runs `next start` on the port Hostinger passes in `PORT` (3000 if unset).
+- The install step must include dev dependencies (`prisma`, `tsx`). Do not set `NODE_ENV=production` for the install, or use `npm ci --include=dev`.
+
+Every push to `main` redeploys (if auto-deploy is on in the app settings).
+
+## 3. Environment variables
+
+Add these in the app's environment variables screen. `.env.example` lists the same names with empty values. Never commit real values.
+
+| Variable | Required | Value |
+| --- | --- | --- |
+| `DATABASE_URL` | yes | MySQL connection string from step 1 |
+| `AUTH_SECRET` | yes | random, 32+ characters. Changing it signs everyone out and makes stored 2FA secrets unreadable (recovery codes still work) |
+| `AUTH_URL` | yes | `https://cms.excelsiorcarslondon.co.uk` |
+| `AUTH_TRUST_HOST` | yes | `true` (behind Hostinger's proxy) |
+| `APP_URL` | yes | `https://cms.excelsiorcarslondon.co.uk` (links in emails) |
+| `JOB_SECRET` | yes | random, long. Without it the `/api/jobs/*` routes answer 503 |
+| `HTX_BASE_URL` | yes | HolidayTaxis Supplier Connect base URL |
+| `HTX_API_KEY` | yes | HolidayTaxis API key |
+| `HTX_VERSION` | yes | `2026-A` (sent as the `VERSION` header) |
+| `HTX_USE_MOCK` | yes | `false` |
+| `HTX_CONTRACT_START` | yes | `YYYY-MM-DD`, start of the initial load |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS` | yes | Hostinger mailbox SMTP (port 465) |
+| `ALERT_EMAIL_FROM` | yes | sender, e.g. `noreply@excelsiorcarslondon.co.uk` |
+| `ALERT_EMAIL_TO` | yes | where alerts go (Settings can override it) |
+| `ADMIN_EMAIL` | first run | email of the admin account for `db:seed-admin` |
+| `ADMIN_NAME` | no | display name, default "Admin" |
+| `ADMIN_PASSWORD` | **leave unset** | `db:seed-admin` asks for it with hidden input instead |
+| `SYNC_OVERLAP_HOURS` | no | default `2` |
+| `DATA_RETENTION_MONTHS` | no | default `12` |
+| `TZ_DISPLAY` | no | `Europe/London` |
+| `SENTRY_DSN` | no | empty = off. Also used by the browser at build time, so redeploy after changing it |
+
+Do not set `NODE_ENV` yourself. Next.js sets it to `production` for `next build` and `next start`.
+
+## 4. First run (over SSH)
+
+hPanel > Advanced > SSH access. `cd` into the app directory. If the shell does not have the app's variables, set the ones a command needs for that session only, without putting them in history: `read -rs DATABASE_URL && export DATABASE_URL` (paste, Enter). Same for any other secret.
+
+1. **Admin account**: `ADMIN_EMAIL=you@example.com npm run db:seed-admin`
+   It asks for the password twice with nothing shown on screen (12+ characters). Re-running resets the password and ends existing sessions.
+2. Sign in at `https://cms.excelsiorcarslondon.co.uk`, turn on 2FA in Settings and store the recovery codes offline.
+3. Settings > Integration: note the outbound IP and send it to HolidayTaxis if they whitelist.
+4. **Initial load**: `npm run job:initial-load` (prints the result; exit code 0 = success). Use the shell, not the HTTP route: it can run longer than the proxy allows.
+5. `npm run job -- reconcile` once, then compare counts with the HolidayTaxis supplier view.
+6. Settings > Alerts: "Send a test email".
+7. Add the cron jobs below, and check the first runs on the Sync log.
+
+Never run `npm run db:seed` in production: it loads demo data, and it refuses to run when `NODE_ENV=production`.
+
+## 5. Cron jobs
+
+hPanel > Advanced > Cron jobs. Replace `<JOB_SECRET>` with the real secret. Times are server time. Every route takes `POST` with the secret in the `x-job-secret` header (never in the URL). Alerts are checked after every call, so there is no separate alerts route.
+
+| Route | Schedule | Cron | Purpose |
+| --- | --- | --- | --- |
+| `/api/jobs/sync` | hourly, minute 5 | `5 * * * *` | last-action sync of new and changed bookings |
+| `/api/jobs/reconcile` | daily, 05:15 | `15 5 * * *` | arrivals, departures and tailormade for the next 72 h, to catch anything missed |
+| `/api/jobs/retention` | nightly, 03:30 | `30 3 * * *` | removes personal data older than `DATA_RETENTION_MONTHS` |
+| `/api/jobs/initial-load` | **no cron** | one-off | full load from `HTX_CONTRACT_START`; run `npm run job:initial-load` over SSH instead (step 4) |
+
+```
+5 * * * *  curl -fsS -m 600 -X POST -H "x-job-secret: <JOB_SECRET>" https://cms.excelsiorcarslondon.co.uk/api/jobs/sync
+15 5 * * * curl -fsS -m 600 -X POST -H "x-job-secret: <JOB_SECRET>" https://cms.excelsiorcarslondon.co.uk/api/jobs/reconcile
+30 3 * * * curl -fsS -m 600 -X POST -H "x-job-secret: <JOB_SECRET>" https://cms.excelsiorcarslondon.co.uk/api/jobs/retention
+```
+
+If the initial load ever has to go over HTTP (no SSH), run it once by hand, not from cron:
+`curl -fsS -m 3600 -X POST -H "x-job-secret: <JOB_SECRET>" https://cms.excelsiorcarslondon.co.uk/api/jobs/initial-load`
+
+Responses: 200 done, 401 wrong or missing secret, 409 another run holds the lock (harmless, the next run catches up), 502 run failed (an alert email follows), 503 `JOB_SECRET` not set.
+
+The secret then sits in the crontab, which only the hPanel account can see. To keep it out of the crontab, run the job through the CLI instead (the cron shell must have the app's variables): `cd <app dir> && npm run job -- sync` (also `reconcile`, `retention`).
+
+## 6. After each deploy
+
+- Check the build log: `prisma migrate deploy` should say which migrations it applied, or "No pending migrations".
+- Open the site, sign in, and check the sync chip in the top bar turns green after the next hourly run.

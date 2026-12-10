@@ -11,11 +11,12 @@ Next.js, TypeScript, Tailwind CSS, shadcn/ui, lucide-react, next-themes, Prisma 
 - `npm run gen:api` regenerate `src/connectors/holidaytaxis/schema.d.ts` from `docs/openapi/holidaytaxis-2026-A.yaml`
 - `npx prisma migrate dev` apply schema changes locally
 - `npm run db:seed` load demo partner, drivers, vehicles and bookings (re-runnable; refuses when NODE_ENV=production)
-- `npm run db:seed-admin` create or reset the admin from ADMIN_EMAIL / ADMIN_PASSWORD (optional ADMIN_NAME)
+- `npm run db:seed-admin` create or reset the admin from ADMIN_EMAIL (optional ADMIN_NAME); asks for the password with hidden input unless ADMIN_PASSWORD is set
 - `npm run job -- <sync|initial-load|reconcile|retention|alerts>` run a background job from the shell (same lock and sync_runs record as `/api/jobs/*`)
 - `npm run job:initial-load` initial load from HTX_CONTRACT_START, from the shell (use on Hostinger instead of the HTTP route)
 - `npm test` run tests (Vitest)
-- `npm run lint` / `npm run typecheck` / `npm run build` lint, type-check (runs `next typegen` first), production build
+- `npm run lint` / `npm run typecheck` / `npm run build` lint, type-check (runs `next typegen` first), production build (runs `prisma generate` and `prisma migrate deploy` first, so it migrates the database in DATABASE_URL)
+- `npm start` production server on `PORT` (default 3000)
 (Keep this list in sync with package.json.)
 
 ## Rules

@@ -2,6 +2,20 @@
 
 Every change, fix and decision, newest first. One entry per task or fix, with the date, what was added or changed, bugs found and fixed, and decisions with the reason. Details and test evidence are in `PROGRESS.md`; this file is the short record.
 
+## 2026-12-11: Hostinger deployment prep
+
+**Changed**
+- `npm run build` runs `prisma generate`, `prisma migrate deploy`, then `next build`, so a Hostinger GitHub deploy migrates the database before the new version starts.
+- `npm start` runs `scripts/start.mjs`, which starts `next start -p $PORT` (3000 if unset) and works the same in any shell.
+- `npm run db:seed-admin`: when `ADMIN_PASSWORD` is not set it asks for the password twice in the terminal with hidden input (`src/lib/cli/hidden-prompt.ts`, tested), so it never goes into a file, hPanel or shell history. It refuses when there is no terminal.
+- `docs/DEPLOY.md`: Hostinger Node.js app steps, every environment variable, first run over SSH, and the cron command and schedule for each `/api/jobs/*` route.
+
+**Decisions**
+- Migrations run in the build, not the start command: a failed migration fails the deploy while the running version stays up.
+- `initial-load` gets no cron entry: it is a one-off, and runs over SSH with `npm run job:initial-load` because it can outlast the proxy timeout.
+- The demo seed already refused `NODE_ENV=production` (since task 02); kept as is.
+- `.env.example` is behind a Claude Code read/edit deny rule, so its new keys (`AUTH_URL`, `AUTH_TRUST_HOST`) were handed over for a manual edit instead of being written here.
+
 ## 2026-12-09: UI review fixes (desktop, phone, tablet, print)
 
 **Bugs fixed**

@@ -17,6 +17,7 @@ Read only the files the current task needs.
 | `08-screens.md` | Building or changing a specific screen |
 | `09-testing.md` | Writing tests, mock server, staging checklist |
 | `10-deployment.md` | Hostinger setup, cron, IP, VPS move |
+| `DEPLOY.md` | Hostinger Node.js app step by step: build/start, env vars, first run, cron per job route |
 | `11-plan-and-open-questions.md` | Schedule, unanswered questions, phase 2 |
 | `PROGRESS.md` | What each task built and how it was verified |
 | `CHANGELOG.md` | Every change, fix and decision, newest first. Add an entry for each change |
