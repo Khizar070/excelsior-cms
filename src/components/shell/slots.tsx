@@ -1,6 +1,7 @@
 import { requireUser } from "@/lib/auth/session";
 import { getSyncHealth } from "@/modules/audit/sync-runs";
 import { countPending } from "@/modules/bookings/queries";
+import { hasDemoData } from "@/modules/demo/queries";
 import { AccountMenu, AccountPanel } from "./account-menu";
 import { SyncStatusChip, SyncStatusDot, type SyncStatusProps } from "./sync-status";
 
@@ -26,6 +27,20 @@ export async function SyncFailedDot() {
   const health = await getSyncHealth();
   if (health.lastStatus !== "failed") return null;
   return <span className="block size-2.5 rounded-full bg-destructive" role="img" aria-label="Last sync failed" />;
+}
+
+/** Amber chip while any DEMO- booking exists (npm run db:seed-demo); gone after npm run db:wipe-demo. */
+export async function DemoDataChip() {
+  await requireUser();
+  if (!(await hasDemoData())) return null;
+  return (
+    <span
+      className="inline-flex h-6 shrink-0 items-center rounded-full border border-demo-foreground/30 bg-demo px-2 text-xs font-semibold whitespace-nowrap text-demo-foreground"
+      title="Demo bookings are loaded. Remove them with npm run db:wipe-demo before go-live."
+    >
+      Demo data
+    </span>
+  );
 }
 
 async function syncProps(): Promise<SyncStatusProps> {

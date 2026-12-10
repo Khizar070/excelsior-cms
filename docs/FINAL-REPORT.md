@@ -95,7 +95,8 @@ None of these could be tested against the mock, which answers every ref with the
 - [ ] Subdomain with SSL; MySQL database and user (own database only, remote access off).
 - [ ] Node app: build `npm ci && npx prisma migrate deploy && npm run build`, start `npm start`.
 - [ ] All environment variables set; `HTX_USE_MOCK=false`; production `HTX_BASE_URL`.
-- [ ] `npm run db:seed-admin`, then remove `ADMIN_PASSWORD`. Never run `db:seed` on production.
+- [ ] `npm run db:seed-admin`, then remove `ADMIN_PASSWORD`. Never run `db:seed` on production (for a client walkthrough use `db:seed-demo`, DEPLOY.md section 7).
+- [ ] If demo data was loaded for a walkthrough: run `npm run db:wipe-demo` and check the "Demo data" chip is gone from the top bar. Do this before setting the production `HTX_API_KEY`.
 - [ ] Sign in, turn on 2FA, store the recovery codes.
 - [ ] Settings: "Send a test email"; check environment shows Production.
 - [ ] `npm run job:initial-load` over SSH, then `npm run job -- reconcile`; compare counts.

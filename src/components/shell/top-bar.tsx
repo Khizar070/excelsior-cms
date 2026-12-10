@@ -19,16 +19,19 @@ function Title() {
 }
 
 // Top bar (docs/07-design-system.md, App shell).
+// Both: an amber "Demo data" chip while DEMO- bookings exist (after the title on phones, before the sync chip on desktop).
 // Phones (< md): menu button (opens the Sheet), page title, sync status dot (opens a sync sheet), theme toggle.
 //   No pending badge here: the bottom tab bar already shows it.
 // Tablets and desktop (>= md): breadcrumb, sync status chip, Sync now, theme toggle, account menu; the
 //   sidebar toggle from lg (tablets keep the icon rail).
 
 export function TopBar({
+  demoChip,
   syncChip,
   syncDot,
   account,
 }: {
+  demoChip: ReactNode;
   syncChip: ReactNode;
   syncDot: ReactNode;
   account: ReactNode;
@@ -43,6 +46,7 @@ export function TopBar({
           <span className="truncate text-lg font-semibold">
             <Title />
           </span>
+          {demoChip}
         </div>
         <div className="flex items-center md:hidden">
           {syncDot}
@@ -61,6 +65,7 @@ export function TopBar({
           </BreadcrumbList>
         </Breadcrumb>
         <div className="hidden items-center gap-2 md:flex">
+          {demoChip}
           {syncChip}
           <SyncNowButton />
           <ThemeToggle />

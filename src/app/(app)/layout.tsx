@@ -4,6 +4,7 @@ import { BottomTabs } from "@/components/shell/bottom-tabs";
 import {
   AccountMenuSlot,
   AccountPanelSlot,
+  DemoDataChip,
   PendingCountBadge,
   SyncChipSlot,
   SyncDotSlot,
@@ -51,6 +52,11 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
       />
       <SidebarInset className="min-w-0">
         <TopBar
+          demoChip={
+            <Suspense fallback={null}>
+              <DemoDataChip />
+            </Suspense>
+          }
           syncChip={
             <Suspense fallback={<Skeleton className="h-8 w-36 rounded-full" />}>
               <SyncChipSlot />

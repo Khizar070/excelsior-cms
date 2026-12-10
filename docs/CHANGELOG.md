@@ -2,6 +2,27 @@
 
 Every change, fix and decision, newest first. One entry per task or fix, with the date, what was added or changed, bugs found and fixed, and decisions with the reason. Details and test evidence are in `PROGRESS.md`; this file is the short record.
 
+## 2026-12-11: Demo data for a client walkthrough, and its removal
+
+**Added**
+- `npm run db:seed-demo` (`prisma/seed-demo.ts`): loads the same demo drivers, vehicles and `DEMO-` bookings as `db:seed`, dated from today, on any server. Never creates or changes users. With `NODE_ENV=production` it needs `-- --confirm-demo`; in every environment it refuses when `HTX_API_KEY` is anything other than empty or `pending`.
+- `npm run db:wipe-demo` (`prisma/wipe-demo.ts`): lists and then deletes every `DEMO-` booking (journeys, versions, history events, notes and assignments cascade), the demo drivers and vehicles with every assignment to them, and API call log rows for `DEMO-` refs, in one transaction. Asks "Type DELETE to continue"; anything else cancels. Prints what it removed and whether any `DEMO-` booking is left.
+- Amber "Demo data" chip in the top bar (phones next to the title, desktop before the sync chip) while any `DEMO-` booking exists (`DemoDataChip`, `src/modules/demo/queries.ts`). New theme tokens `demo` / `demo-foreground` (the status amber).
+- Go-live checklist items "run `db:wipe-demo` and check the chip is gone" in `DEPLOY.md` (new sections 7 and 8) and `FINAL-REPORT.md` section 6.
+
+**Changed**
+- The demo data moved from `prisma/seed.ts` to `prisma/demo-data.ts` (`seedDemo()`), shared by `db:seed` and `db:seed-demo`. `db:seed` still refuses `NODE_ENV=production`.
+- Demo identity (ref prefix, driver id prefix, vehicle plates) and the load/wipe rules live in `src/modules/demo/guard.ts`, with tests.
+
+**Checked**
+- Local MySQL: seed-demo refuses without the flag in production and with a real-looking key; with the flag and `HTX_API_KEY=pending` it loaded 12 bookings; a wipe answered "no" removed nothing; "DELETE" removed 12 bookings, 13 journeys, 13 versions, 13 events, 8 notes, 6 assignments, 4 drivers, 4 vehicles, 35 API call rows; a second wipe said nothing was left. Chip seen at 360 and 1440 px in both themes, gone after the wipe, no horizontal scroll. Local demo data restored with `db:seed` afterwards.
+
+**Decisions**
+- The real-key check applies in every environment, not only production: demo bookings next to a live connection could send an accept or driver to HolidayTaxis for a `DEMO-` ref. Locally, `db:seed` stays available without that check.
+- Demo drivers are matched by their fixed `demo-driver-` ids and vehicles by their fictional plates, so real fleet rows are never touched. Assignments of a demo driver or vehicle on a non-demo booking are listed separately before the prompt and removed too.
+- Sync runs are left alone: the seed never creates any, and a run can mix real and demo refs.
+- The chip is a plain amber label (no link or action): removal stays a deliberate shell step with a typed confirmation.
+
 ## 2026-12-11: Hostinger deployment prep
 
 **Changed**

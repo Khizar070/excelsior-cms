@@ -11,6 +11,8 @@ Next.js, TypeScript, Tailwind CSS, shadcn/ui, lucide-react, next-themes, Prisma 
 - `npm run gen:api` regenerate `src/connectors/holidaytaxis/schema.d.ts` from `docs/openapi/holidaytaxis-2026-A.yaml`
 - `npx prisma migrate dev` apply schema changes locally
 - `npm run db:seed` load demo partner, drivers, vehicles and bookings (re-runnable; refuses when NODE_ENV=production)
+- `npm run db:seed-demo` load the same demo data on any server for a client walkthrough (DEMO- refs, dates from today; never touches users). In production needs `-- --confirm-demo`; always refuses when HTX_API_KEY is anything but empty or "pending"
+- `npm run db:wipe-demo` delete all DEMO- bookings and the demo drivers and vehicles with their assignments, history and API call rows; lists them and asks you to type DELETE
 - `npm run db:seed-admin` create or reset the admin from ADMIN_EMAIL (optional ADMIN_NAME); asks for the password with hidden input unless ADMIN_PASSWORD is set
 - `npm run job -- <sync|initial-load|reconcile|retention|alerts>` run a background job from the shell (same lock and sync_runs record as `/api/jobs/*`)
 - `npm run job:initial-load` initial load from HTX_CONTRACT_START, from the shell (use on Hostinger instead of the HTTP route)

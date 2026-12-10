@@ -1,7 +1,7 @@
 # Testing plan
 
 ### Before staging access (mock)
-- Run the mock with `npm run mock` (port 4010) and set `HTX_USE_MOCK=true`. `npm run db:seed` loads demo data. Mapper tests read their fixtures straight from the spec examples (`src/connectors/holidaytaxis/__tests__/fixtures.ts`).
+- Run the mock with `npm run mock` (port 4010) and set `HTX_USE_MOCK=true`. `npm run db:seed` loads demo data (`npm run db:seed-demo` loads the same data on a server for a walkthrough, `npm run db:wipe-demo` removes it; guard rules tested in `src/modules/demo/guard.test.ts`). Mapper tests read their fixtures straight from the spec examples (`src/connectors/holidaytaxis/__tests__/fixtures.ts`).
 - Unit tests for the mapper using the JSON examples in the spec as fixtures: Arrival, Departure, Return transfer (one ref, two journeys), Tailormade, empty-string dates, null orderref, negative credits, missing optionalextras.
 - Unit tests for: `booking_N` object to array, `more` paging, overlap window, amendment diff, status transition rules, E.164 validation, vehicleIdentifier format.
 - Run a full sync against the mock end to end and click through every screen.

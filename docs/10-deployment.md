@@ -32,6 +32,8 @@ The current step-by-step guide (build and start commands, variables, first run, 
 4. Then `npm run job -- reconcile` once, and compare counts with the HolidayTaxis supplier view.
 5. Settings > Alerts: "Send a test email".
 
+**Demo data for a client walkthrough** (DEPLOY.md section 7): `npm run db:seed-demo -- --confirm-demo` while `HTX_API_KEY` is empty or `pending`; an amber "Demo data" chip shows in the top bar. Before go-live run `npm run db:wipe-demo` (type DELETE) and check the chip is gone.
+
 **Cron jobs** (hPanel > Cron jobs; replace `<JOB_SECRET>`; times are server time)
 ```
 # hourly sync, minute 5

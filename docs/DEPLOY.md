@@ -73,7 +73,7 @@ hPanel > Advanced > SSH access. `cd` into the app directory. If the shell does n
 6. Settings > Alerts: "Send a test email".
 7. Add the cron jobs below, and check the first runs on the Sync log.
 
-Never run `npm run db:seed` in production: it loads demo data, and it refuses to run when `NODE_ENV=production`.
+Never run `npm run db:seed` in production: it refuses to run when `NODE_ENV=production`. For a client walkthrough on the server use `npm run db:seed-demo` instead (section 7).
 
 ## 5. Cron jobs
 
@@ -103,3 +103,22 @@ The secret then sits in the crontab, which only the hPanel account can see. To k
 
 - Check the build log: `prisma migrate deploy` should say which migrations it applied, or "No pending migrations".
 - Open the site, sign in, and check the sync chip in the top bar turns green after the next hourly run.
+
+## 7. Demo data for a client walkthrough
+
+Before go-live the server can show demo bookings so the client can try every screen. Only while `HTX_API_KEY` is empty or `pending`: demo bookings must never sit next to a live HolidayTaxis connection.
+
+1. Load: `npm run db:seed-demo -- --confirm-demo` over SSH. Same data as `db:seed` locally: 4 demo drivers, 4 demo vehicles and 12 bookings with refs `DEMO-100001` to `DEMO-100012`, dated from today. It never creates or changes users (create the admin with `db:seed-admin`). Re-running replaces the demo bookings.
+   - Without `--confirm-demo` it refuses in production.
+   - It refuses (any environment, flag or not) when `HTX_API_KEY` is anything other than empty or `pending`.
+2. While any `DEMO-` booking exists, the top bar shows an amber **Demo data** chip.
+3. Remove: `npm run db:wipe-demo`. It lists what it will delete (the `DEMO-` bookings with their journeys, versions, history events, notes and assignments; the demo drivers `demo-driver-1` to `-4` and vehicles `LD24 XKE`, `LB73 PRV`, `LN22 HTX`, `LG71 EXC` with every assignment to them; API call log rows for `DEMO-` refs), asks you to type `DELETE`, then prints what it removed. Anything else cancels. Users, settings and sync runs are not touched. Safe to run again: with nothing left it says so.
+
+## 8. Go-live checklist
+
+- [ ] Production `HTX_API_KEY`, `HTX_BASE_URL` and `HTX_USE_MOCK=false` set (after the demo data is gone).
+- [ ] **Run `npm run db:wipe-demo` and check the "Demo data" chip is gone** (reload any page).
+- [ ] Admin created with `db:seed-admin`, 2FA on, recovery codes stored; `ADMIN_PASSWORD` not set.
+- [ ] Initial load and one reconcile done (section 4); counts match the HolidayTaxis supplier view.
+- [ ] Cron jobs added (section 5) and the first runs checked on the Sync log.
+- [ ] Settings > Alerts: test email received. Full list: `docs/FINAL-REPORT.md` section 6.

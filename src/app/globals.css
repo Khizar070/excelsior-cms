@@ -75,6 +75,10 @@
   --color-status-query: var(--status-query);
   --color-status-query-foreground: var(--status-query-foreground);
 
+  /* "Demo data" chip in the top bar: the amber of the status palette */
+  --color-demo: var(--status-query);
+  --color-demo-foreground: var(--status-query-foreground);
+
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);

@@ -88,6 +88,7 @@ Never rely on colour alone: every status badge also shows its text label.
 | ACAN | Cancelled | `#F1EEF3` / `#5E5468` | `#2A2232` / `#B9A8C8` |
 | Unassigned driver | No driver | outline badge, muted text | outline badge, muted text |
 | Open query | Query open | `#FFF4E0` / `#8A5300` with icon | `#3A2A0A` / `#FFC266` with icon |
+| Demo data loaded (top bar chip, tokens `demo` / `demo-foreground`) | Demo data | `#FFF4E0` / `#8A5300` | `#3A2A0A` / `#FFC266` |
 
 ## Theme switching
 
@@ -122,7 +123,7 @@ Never rely on colour alone: every status badge also shows its text label.
 | | Phone (< 768) | Tablet (768–1023) | Desktop (>= 1024) |
 |---|---|---|---|
 | Navigation | Top bar menu button opens the shadcn `Sheet` sidebar. Bottom tab bar: Dashboard, Pending, Day sheet, Bookings | `Sidebar` fixed as the collapsed icon rail (44 px buttons). No bottom tabs, except on booking detail (under its action bar) | shadcn `Sidebar`, collapsible to icons |
-| Top bar | Page title, sync status dot (opens a sync sheet), theme toggle | Breadcrumb, sync status chip, "Sync now", theme toggle, account menu | Same as tablet, plus the sidebar toggle |
+| Top bar | Page title, "Demo data" chip (only while DEMO- bookings exist), sync status dot (opens a sync sheet), theme toggle | Breadcrumb, "Demo data" chip (same rule), sync status chip, "Sync now", theme toggle, account menu | Same as tablet, plus the sidebar toggle |
 | Dialogs | `Drawer` (bottom sheet) | `Drawer` | `Dialog` |
 | Tables | Card list, one card per row | Card list in two columns where tables would be cramped (Pending, Bookings, Day sheet); compact tables elsewhere | `Table` with sorting, sticky header |
 | Primary action on detail pages | Sticky bottom action bar | Sticky bottom action bar | Buttons in the page header |
