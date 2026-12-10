@@ -2,6 +2,18 @@
 
 Every change, fix and decision, newest first. One entry per task or fix, with the date, what was added or changed, bugs found and fixed, and decisions with the reason. Details and test evidence are in `PROGRESS.md`; this file is the short record.
 
+## 2026-12-11: Hostinger build: Turbopack loaders in worker threads
+
+**Bugs fixed**
+- The Hostinger build failed with "Node.js worker processes could not connect to Turbopack ... connect ECONNREFUSED 127.0.0.1" on the `@tailwindcss/turbopack` loader for `globals.css`: the build sandbox blocks loopback TCP, which Turbopack's default child-process loader pool needs. `next.config.ts` now sets `experimental.turbopackPluginRuntimeStrategy: "workerThreads"` (checked against the Next.js 16.5 types: `'workerThreads' | 'childProcesses' | 'forceWorkerThreads'`). Rest of the config unchanged.
+
+**Checked**
+- `npm run build` passes locally with Turbopack (Node 22.20), and the built CSS contains the Tailwind utilities. Tests: 165 passed.
+
+**Decisions**
+- Kept Turbopack rather than switching to `next build --webpack`; webpack stays the documented fallback (DEPLOY.md section 9).
+- Not `forceWorkerThreads`: Next.js falls back to child processes on Node 24.13.1+ because of a Node teardown bug that can abort the process; forcing it would risk that. Hostinger should run Node 22.
+
 ## 2026-12-11: Demo data for a client walkthrough, and its removal
 
 **Added**

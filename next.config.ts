@@ -49,6 +49,12 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   poweredByHeader: false,
   env: { NEXT_PUBLIC_SENTRY_DSN: sentryOrigin ? sentryDsn : "" },
+  experimental: {
+    // Run Turbopack's JS loaders (here @tailwindcss/turbopack on globals.css) in worker threads
+    // instead of child processes that connect back over 127.0.0.1. Hostinger's build sandbox blocks
+    // loopback TCP, so the default ('childProcesses') fails with ECONNREFUSED (docs/DEPLOY.md).
+    turbopackPluginRuntimeStrategy: "workerThreads",
+  },
   turbopack: {
     rules: {
       "*.css": {

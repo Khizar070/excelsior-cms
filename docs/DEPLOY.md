@@ -122,3 +122,9 @@ Before go-live the server can show demo bookings so the client can try every scr
 - [ ] Initial load and one reconcile done (section 4); counts match the HolidayTaxis supplier view.
 - [ ] Cron jobs added (section 5) and the first runs checked on the Sync log.
 - [ ] Settings > Alerts: test email received. Full list: `docs/FINAL-REPORT.md` section 6.
+
+## 9. Troubleshooting
+
+**Build fails with "Node.js worker processes could not connect to Turbopack ... connect ECONNREFUSED 127.0.0.1"** (while running the `@tailwindcss/turbopack` loader on `src/app/globals.css`). Hostinger's build sandbox blocks loopback TCP, and by default Turbopack runs JS loaders in child processes that talk to it over `127.0.0.1`. `next.config.ts` sets `experimental.turbopackPluginRuntimeStrategy: "workerThreads"`, so the loaders run in worker threads in the same process and no socket is opened.
+- Next.js ignores this setting and goes back to child processes on Node.js 24.13.1 and newer (a Node teardown bug). Choose Node.js 22 in hPanel; if the error comes back on a newer Node, that is the cause.
+- Fallback if it still fails: build with webpack instead, by changing the build script to `prisma generate && prisma migrate deploy && next build --webpack`.
