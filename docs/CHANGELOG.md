@@ -2,6 +2,25 @@
 
 Every change, fix and decision, newest first. One entry per task or fix, with the date, what was added or changed, bugs found and fixed, and decisions with the reason. Details and test evidence are in `PROGRESS.md`; this file is the short record.
 
+## 2026-12-11: MariaDB "Illegal mix of collations" (error 1267): connection collation pinned
+
+**Bugs fixed**
+- Production (MariaDB 12.3.4) failed `prisma.booking.findFirst` with error 1267 "Illegal mix of collations (utf8mb4_unicode_ci,IMPLICIT) and (...)". Cause: the mariadb driver sends `SET NAMES utf8mb4` when no collation is configured, and MariaDB 11.5+ maps it to `utf8mb4_uca1400_ai_ci` (`character_set_collations`). Parameters and literals then differ from the `utf8mb4_unicode_ci` columns. The failing query is the top bar's `hasDemoData()` (every page): Prisma compiles `partnerRef: { startsWith }` to `partner_ref LIKE CONCAT(?, '%')` (SQL checked with the Prisma 7.10 query compiler in MariaDB mode). The `contains` searches on bookings, drivers and vehicles, and the demo seed and wipe scripts, have the same shape.
+- `src/lib/db.ts` adds `collation=UTF8MB4_UNICODE_CI` and `initSql=SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci` to the URL given to `@prisma/adapter-mariadb` (`withConnectionCollation`). `charset` is dropped (the driver ignores `collation` when both are set), and `prepareCacheLength=0` is set when missing (the adapter's own default; letting the adapter add it would re-encode the init query's spaces as "+", which the driver does not decode). `initSql` runs after the driver's charset step on every new and reset connection. Checked by parsing the final URL with the real mariadb driver code: collation `UTF8MB4_UNICODE_CI` (id 224), init query intact.
+
+**Changed**
+- Prisma relation joins are off on every database (`createAdapter` reports `supportsRelationJoins: false`). The adapter already turns them off on MariaDB but on for MySQL 8.0.13+, where an `include` becomes one `JSON_OBJECT`/`JSON_ARRAYAGG` query. Local MySQL now runs the same SQL as production.
+
+**Not changed**
+- No JSON path filter exists anywhere (no `path:`, `string_contains`, `array_contains` or raw SQL in the app), and nothing compares a JSON column with text: the 10 JSON columns are only selected. So no new columns or migration. `raw_json` and the other HolidayTaxis payloads, the connector and the request bodies are unchanged (`git diff` empty for `src/connectors` and `prisma`).
+
+**Checked**
+- New `src/lib/db.test.ts` (6 tests: options kept, owned options replaced, the adapter's rewrite keeps the init query, relation joins off). Type-check and lint pass; tests: 203 passed, including the 74 HolidayTaxis connector tests. Not run against MariaDB itself (none available locally); to confirm on the server, `SELECT @@collation_connection` should return `utf8mb4_unicode_ci` and the dashboard should load.
+
+**Decisions**
+- Pin the connection collation rather than rewrite `startsWith`/`contains` queries in application code: every text comparison with a parameter depends on it, and pinning fixes all of them in one place.
+- `utf8mb4_unicode_ci`, not `utf8mb4_uca1400_ai_ci`: it matches the columns, and MySQL 8 (local) does not have uca1400.
+
 ## 2026-12-11: Portal URL is bms.excelsiorcarslondon.co.uk
 
 **Changed**
