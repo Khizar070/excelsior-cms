@@ -4,7 +4,7 @@
 
 ## 1. What was built
 
-A private web portal at `cms.excelsiorcarslondon.co.uk` that pulls HolidayTaxis bookings into our own database and lets one admin accept them, plan the work and send driver details back. Next.js 16 (App Router, TypeScript strict), Prisma 7 on MySQL, shadcn/ui, Auth.js, hosted on Hostinger.
+A private web portal at `bms.excelsiorcarslondon.co.uk` that pulls HolidayTaxis bookings into our own database and lets one admin accept them, plan the work and send driver details back. Next.js 16 (App Router, TypeScript strict), Prisma 7 on MySQL, shadcn/ui, Auth.js, hosted on Hostinger.
 
 | Area | What it does |
 |---|---|

@@ -2,12 +2,12 @@
 
 The current step-by-step guide (build and start commands, variables, first run, cron) is `DEPLOY.md`. This file keeps the background and the VPS fallback.
 
-1. Create the subdomain `cms.excelsiorcarslondon.co.uk` in hPanel and enable SSL.
+1. Create the subdomain `bms.excelsiorcarslondon.co.uk` in hPanel and enable SSL.
 2. Create the MySQL database and user in hPanel. Put the connection string in `DATABASE_URL`.
 3. Create the Node.js app for the subdomain (connect the GitHub repo if hPanel offers it, otherwise upload the build). Node LTS. Build `npm run build` (runs `prisma generate`, `prisma migrate deploy`, `next build`), start `npm start`.
 4. Add all environment variables from 03-architecture.md in the app settings.
 5. Add an hourly cron job in hPanel:
-   `curl -fsS -X POST -H "x-job-secret: <JOB_SECRET>" https://cms.excelsiorcarslondon.co.uk/api/jobs/sync`
+   `curl -fsS -X POST -H "x-job-secret: <JOB_SECRET>" https://bms.excelsiorcarslondon.co.uk/api/jobs/sync`
    and a nightly one for `/api/jobs/retention` and a daily one for `/api/jobs/reconcile`.
 6. Find the server's outbound IP with a one-off cron or SSH: `curl https://api.ipify.org`. Send it to HolidayTaxis if they whitelist.
 7. If HolidayTaxis requires a fixed IP and the shared IP is not accepted, move to a Hostinger VPS (same code; steps: set up VPS, get the new IP whitelisted first, move the database with mysqldump, copy env vars, set cron, switch DNS).
@@ -37,10 +37,10 @@ The current step-by-step guide (build and start commands, variables, first run, 
 **Cron jobs** (hPanel > Cron jobs; replace `<JOB_SECRET>`; times are server time)
 ```
 # hourly sync, minute 5
-5 * * * *  curl -fsS -m 600 -X POST -H "x-job-secret: <JOB_SECRET>" https://cms.excelsiorcarslondon.co.uk/api/jobs/sync
+5 * * * *  curl -fsS -m 600 -X POST -H "x-job-secret: <JOB_SECRET>" https://bms.excelsiorcarslondon.co.uk/api/jobs/sync
 # daily reconciliation, 05:15
-15 5 * * * curl -fsS -m 600 -X POST -H "x-job-secret: <JOB_SECRET>" https://cms.excelsiorcarslondon.co.uk/api/jobs/reconcile
+15 5 * * * curl -fsS -m 600 -X POST -H "x-job-secret: <JOB_SECRET>" https://bms.excelsiorcarslondon.co.uk/api/jobs/reconcile
 # nightly retention, 03:30
-30 3 * * * curl -fsS -m 600 -X POST -H "x-job-secret: <JOB_SECRET>" https://cms.excelsiorcarslondon.co.uk/api/jobs/retention
+30 3 * * * curl -fsS -m 600 -X POST -H "x-job-secret: <JOB_SECRET>" https://bms.excelsiorcarslondon.co.uk/api/jobs/retention
 ```
 The secret then lives in the crontab, which only the hPanel account can see. Alternative without the secret in the crontab: `cd <app dir> && npm run job -- sync` (the cron shell must have the env vars). Check the first runs on the Sync log.

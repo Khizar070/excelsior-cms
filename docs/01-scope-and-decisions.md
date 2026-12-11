@@ -8,7 +8,7 @@
 | Repo | GitHub, created at kickoff |
 | Structure | Single Next.js app for now, with clean `src/modules` and `src/connectors` folders so it can become a monorepo later |
 | Hosting | Hostinger Business web hosting (Node.js app + MySQL). Move to VPS if HolidayTaxis requires IP whitelisting |
-| Portal URL | `cms.excelsiorcarslondon.co.uk` (new subdomain; main site is WordPress on the root domain) |
+| Portal URL | `bms.excelsiorcarslondon.co.uk` (new subdomain; main site is WordPress on the root domain) |
 | Users | One admin user. Keep roles in the schema for later, no user management screen in v1 |
 | Acknowledgement | Every booking reviewed and accepted manually. No auto-accept |
 | Coverage | London plus other UK cities. Display travel times exactly as sent (UK local). Show UTC system times converted to Europe/London |

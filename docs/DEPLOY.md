@@ -4,7 +4,7 @@ Step-by-step for the Hostinger Business plan. Background, the fixed-IP question 
 
 ## 1. Before the first deploy
 
-1. hPanel: create the subdomain `cms.excelsiorcarslondon.co.uk` and turn on SSL.
+1. hPanel: create the subdomain `bms.excelsiorcarslondon.co.uk` and turn on SSL.
 2. hPanel > Databases: create a MySQL database and user. Note the connection string:
    `mysql://USER:PASSWORD@HOST:3306/DATABASE` (URL-encode special characters in the password).
 3. Generate two long random secrets, one for `AUTH_SECRET` and one for `JOB_SECRET`:
@@ -38,9 +38,9 @@ Add these in the app's environment variables screen. `.env.example` lists the sa
 | --- | --- | --- |
 | `DATABASE_URL` | yes | MySQL connection string from step 1 |
 | `AUTH_SECRET` | yes | random, 32+ characters. Changing it signs everyone out and makes stored 2FA secrets unreadable (recovery codes still work) |
-| `AUTH_URL` | yes | `https://cms.excelsiorcarslondon.co.uk` |
+| `AUTH_URL` | yes | `https://bms.excelsiorcarslondon.co.uk` |
 | `AUTH_TRUST_HOST` | yes | `true` (behind Hostinger's proxy) |
-| `APP_URL` | yes | `https://cms.excelsiorcarslondon.co.uk` (links in emails) |
+| `APP_URL` | yes | `https://bms.excelsiorcarslondon.co.uk` (links in emails) |
 | `JOB_SECRET` | yes | random, long. Without it the `/api/jobs/*` routes answer 503 |
 | `HTX_BASE_URL` | yes | HolidayTaxis Supplier Connect base URL |
 | `HTX_API_KEY` | yes | HolidayTaxis API key |
@@ -66,7 +66,7 @@ hPanel > Advanced > SSH access. `cd` into the app directory. If the shell does n
 
 1. **Admin account**: `ADMIN_EMAIL=you@example.com npm run db:seed-admin`
    It asks for the password twice with nothing shown on screen (12+ characters). Re-running resets the password and ends existing sessions.
-2. Sign in at `https://cms.excelsiorcarslondon.co.uk`, turn on 2FA in Settings and store the recovery codes offline.
+2. Sign in at `https://bms.excelsiorcarslondon.co.uk`, turn on 2FA in Settings and store the recovery codes offline.
 3. Settings > Integration: note the outbound IP and send it to HolidayTaxis if they whitelist.
 4. **Initial load**: `npm run job:initial-load` (prints the result; exit code 0 = success). Use the shell, not the HTTP route: it can run longer than the proxy allows.
 5. `npm run job -- reconcile` once, then compare counts with the HolidayTaxis supplier view.
@@ -87,13 +87,13 @@ hPanel > Advanced > Cron jobs. Replace `<JOB_SECRET>` with the real secret. Time
 | `/api/jobs/initial-load` | **no cron** | one-off | full load from `HTX_CONTRACT_START`; run `npm run job:initial-load` over SSH instead (step 4) |
 
 ```
-5 * * * *  curl -fsS -m 600 -X POST -H "x-job-secret: <JOB_SECRET>" https://cms.excelsiorcarslondon.co.uk/api/jobs/sync
-15 5 * * * curl -fsS -m 600 -X POST -H "x-job-secret: <JOB_SECRET>" https://cms.excelsiorcarslondon.co.uk/api/jobs/reconcile
-30 3 * * * curl -fsS -m 600 -X POST -H "x-job-secret: <JOB_SECRET>" https://cms.excelsiorcarslondon.co.uk/api/jobs/retention
+5 * * * *  curl -fsS -m 600 -X POST -H "x-job-secret: <JOB_SECRET>" https://bms.excelsiorcarslondon.co.uk/api/jobs/sync
+15 5 * * * curl -fsS -m 600 -X POST -H "x-job-secret: <JOB_SECRET>" https://bms.excelsiorcarslondon.co.uk/api/jobs/reconcile
+30 3 * * * curl -fsS -m 600 -X POST -H "x-job-secret: <JOB_SECRET>" https://bms.excelsiorcarslondon.co.uk/api/jobs/retention
 ```
 
 If the initial load ever has to go over HTTP (no SSH), run it once by hand, not from cron:
-`curl -fsS -m 3600 -X POST -H "x-job-secret: <JOB_SECRET>" https://cms.excelsiorcarslondon.co.uk/api/jobs/initial-load`
+`curl -fsS -m 3600 -X POST -H "x-job-secret: <JOB_SECRET>" https://bms.excelsiorcarslondon.co.uk/api/jobs/initial-load`
 
 Responses: 200 done, 401 wrong or missing secret, 409 another run holds the lock (harmless, the next run catches up), 502 run failed (an alert email follows), 503 `JOB_SECRET` not set.
 

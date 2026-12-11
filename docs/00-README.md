@@ -1,6 +1,6 @@
 # Project docs: Excelsior Cars London booking portal
 
-Web portal at `cms.excelsiorcarslondon.co.uk` that receives HolidayTaxis bookings through the Supplier Connect API, lets the admin accept them, plan jobs and assign drivers, and sends driver details back to HolidayTaxis.
+Web portal at `bms.excelsiorcarslondon.co.uk` that receives HolidayTaxis bookings through the Supplier Connect API, lets the admin accept them, plan jobs and assign drivers, and sends driver details back to HolidayTaxis.
 
 Read only the files the current task needs.
 

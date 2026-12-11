@@ -2,6 +2,15 @@
 
 Every change, fix and decision, newest first. One entry per task or fix, with the date, what was added or changed, bugs found and fixed, and decisions with the reason. Details and test evidence are in `PROGRESS.md`; this file is the short record.
 
+## 2026-12-11: Portal URL is bms.excelsiorcarslondon.co.uk
+
+**Changed**
+- The live portal is at `https://bms.excelsiorcarslondon.co.uk`, not `cms.`. Every mention in the docs now says `bms.`: README, scope and decisions, architecture (`APP_URL` example), deployment (subdomain and cron commands), DEPLOY.md (subdomain, `AUTH_URL` and `APP_URL` values, sign-in URL, cron and initial-load commands) and FINAL-REPORT.md. No code or CLAUDE.md change was needed: neither mentions the hostname.
+- On Hostinger, `AUTH_URL` and `APP_URL` must be `https://bms.excelsiorcarslondon.co.uk`, and the hPanel cron jobs must call the `bms.` URLs.
+
+**Not changed**
+- `.env.example` was not checked here (agents may not read `.env*` files); any example URL in its comments must be updated by hand.
+
 ## 2026-12-11: Server Actions return "unauthorised" instead of redirecting when the session has ended
 
 **Bugs fixed**

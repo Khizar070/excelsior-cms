@@ -74,7 +74,7 @@ Commit this as `.env.example` with empty values. Real values only in hPanel (pro
 
 ```
 # App
-APP_URL=https://cms.excelsiorcarslondon.co.uk
+APP_URL=https://bms.excelsiorcarslondon.co.uk
 AUTH_SECRET=                     # long random string
 JOB_SECRET=                      # long random string for /api/jobs/*
 DATABASE_URL=mysql://user:pass@localhost:3306/dbname
