@@ -34,6 +34,7 @@ export async function syncNowAction(): Promise<SyncNowResult> {
   }
 }
 
-export async function signOutAction() {
-  await signOut({ redirectTo: "/login" });
+/** Clears the session cookie. The caller navigates to /login with a full page load (no server action redirect). */
+export async function signOutAction(): Promise<void> {
+  await signOut({ redirect: false });
 }

@@ -32,21 +32,24 @@ export async function updateProfileAction(input: unknown): Promise<AccountResult
   return r;
 }
 
-/** On success the session is ended and the browser goes to /login. */
+// Sign-outs never redirect from the server action: Next.js would fetch /login from its own host,
+// which Hostinger blocks. The client goes to /login with a full page load instead.
+
+/** On success the session is ended; the form then loads /login. */
 export async function changePasswordAction(input: unknown): Promise<AccountResult> {
   const user = await requireUser();
   const parsed = passwordFormSchema.safeParse(input);
   if (!parsed.success) return invalid();
   const r = await changePassword(user.id, parsed.data);
   if (!r.ok) return r;
-  await signOut({ redirectTo: "/login" });
+  await signOut({ redirect: false });
   return r;
 }
 
 export async function signOutEverywhereAction(): Promise<void> {
   const user = await requireUser();
   await signOutEverywhere(user.id);
-  await signOut({ redirectTo: "/login" });
+  await signOut({ redirect: false });
 }
 
 export interface TwoFactorSetup {

@@ -2,6 +2,19 @@
 
 Every change, fix and decision, newest first. One entry per task or fix, with the date, what was added or changed, bugs found and fixed, and decisions with the reason. Details and test evidence are in `PROGRESS.md`; this file is the short record.
 
+## 2026-12-11: Sign-in and sign-out without Server Action redirects (Hostinger)
+
+**Bugs fixed**
+- Production on Hostinger: after a successful sign-in the dashboard showed for a moment, then "This page couldn't load"; the server logged "failed to get redirect response TypeError: fetch failed". `loginAction` let Auth.js `signIn` call `redirect()` inside a Server Action, and Next.js then fetches the redirect target from its own host over HTTP, which Hostinger's sandbox blocks (loopback, as with the Turbopack build error). `loginAction` (used for both the password and the 2FA step) now calls `signIn(..., { redirect: false })` and returns `redirectTo`; the login form then does a full page load (`window.location.assign`) to the callbackUrl or `/`. The error messages and the rate limiting in `authorizeCredentials` are unchanged: `CredentialsSignin` is still thrown before any redirect.
+- The same problem existed for log out (`signOutAction`), change password (`changePasswordAction`) and "Sign out on every device" (`signOutEverywhereAction`). They now call `signOut({ redirect: false })`, and the client loads `/login` with a full page load.
+
+**Checked**
+- Type-check and lint pass; tests: 165 passed. No other Server Action calls `redirect()`, `signIn` or `signOut`.
+
+**Decisions**
+- Full page load rather than `router.push`: the session cookie has just changed, so the client router cache and the streamed shell must not be reused. Each `window.location.assign("/login")` has a commented lint suppression saying why.
+- Not changed, listed in DEPLOY.md section 9: `requireUser()` still redirects to `/login` from inside every Server Action when the session has expired or been revoked, so on Hostinger an action after the session ends shows the error page (a reload goes to `/login`). Fixing it means each action returning an "unauthorised" result and each caller handling it; left for a separate change.
+
 ## 2026-12-11: Hostinger build: Turbopack loaders in worker threads
 
 **Bugs fixed**

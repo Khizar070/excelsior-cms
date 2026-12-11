@@ -15,6 +15,13 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { signOutAction } from "./actions";
 
+/** Ends the session, then a full page load to /login (the action itself never redirects). */
+async function signOutAndLeave() {
+  await signOutAction();
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full page load after the session cookie changes (no server action redirect: Hostinger blocks loopback)
+  window.location.assign("/login");
+}
+
 export interface AccountInfo {
   name: string;
   email: string;
@@ -56,7 +63,7 @@ export function AccountMenu({ user }: { user: AccountInfo }) {
           disabled={pending}
           onSelect={(e) => {
             e.preventDefault();
-            startTransition(() => signOutAction());
+            startTransition(signOutAndLeave);
           }}
         >
           <LogOut className="size-4" aria-hidden />
@@ -87,7 +94,7 @@ export function AccountPanel({ user }: { user: AccountInfo }) {
         variant="ghost"
         className="min-h-11 justify-start"
         disabled={pending}
-        onClick={() => startTransition(() => signOutAction())}
+        onClick={() => startTransition(signOutAndLeave)}
       >
         <LogOut className="size-4" aria-hidden />
         {pending ? "Signing out…" : "Log out"}

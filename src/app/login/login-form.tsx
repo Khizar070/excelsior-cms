@@ -2,7 +2,7 @@
 
 import { AlertCircle, ArrowLeft, Loader2 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,7 +21,13 @@ const MESSAGES: Record<NonNullable<LoginState["error"]>, string | null> = {
 
 export function LoginForm() {
   const callbackUrl = useSearchParams().get("callbackUrl") ?? "/";
-  const [state, formAction, pending] = useActionState(loginAction, { attempt: 0 });
+  const [state, formAction, actionPending] = useActionState(loginAction, { attempt: 0 });
+  // Signed in: full page load to the target (never a server action redirect, see actions.ts).
+  const navigating = Boolean(state.redirectTo);
+  const pending = actionPending || navigating;
+  useEffect(() => {
+    if (state.redirectTo) window.location.assign(state.redirectTo);
+  }, [state.redirectTo, state.attempt]);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");

@@ -161,12 +161,15 @@ export function PasswordForm() {
   async function submit(values: PasswordFormValues) {
     setError(null);
     try {
-      // On success the server signs every session out and redirects to /login.
+      // On success the server signs every session out; then a full page load to /login.
       const r: AccountResult = await changePasswordAction(values);
-      if (!r.ok) {
-        if (r.field) setFieldError(r.field as keyof PasswordFormValues, { message: r.message });
-        else setError(r.message);
+      if (r.ok) {
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full page load after the session cookie changes (no server action redirect: Hostinger blocks loopback)
+        window.location.assign("/login");
+        return;
       }
+      if (r.field) setFieldError(r.field as keyof PasswordFormValues, { message: r.message });
+      else setError(r.message);
     } catch (err) {
       unstable_rethrow(err);
       setError(NETWORK_ERROR);
@@ -222,7 +225,13 @@ export function SignOutEverywhereButton() {
       className="min-h-11 w-full sm:w-auto lg:min-h-9"
       disabled={pending}
       aria-busy={pending}
-      onClick={() => start(() => signOutEverywhereAction())}
+      onClick={() =>
+        start(async () => {
+          await signOutEverywhereAction();
+          // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full page load after the session cookie changes (no server action redirect: Hostinger blocks loopback)
+          window.location.assign("/login");
+        })
+      }
     >
       {pending ? <Loader2 className="animate-spin" aria-hidden /> : <LogOut aria-hidden />}
       Sign out on every device
