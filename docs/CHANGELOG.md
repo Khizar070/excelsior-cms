@@ -2,6 +2,18 @@
 
 Every change, fix and decision, newest first. One entry per task or fix, with the date, what was added or changed, bugs found and fixed, and decisions with the reason. Details and test evidence are in `PROGRESS.md`; this file is the short record.
 
+## 2026-12-11: Login: password show/hide toggle, theme switch no longer overlaps the logo on phones
+
+**Added**
+- `PasswordInput` (`src/components/password-input.tsx`): password field with an eye / eye-off button inside it on the right. `aria-label` "Show password" / "Hide password", `aria-pressed`, `type="button"`, keyboard reachable; a mouse or touch press keeps focus in the field, and the caret and selection are restored after the type switches (`flushSync`, then `setSelectionRange`). 44 x 44 px, 36 px from `lg` to match the settings inputs. Used on the login password, every Settings password field (`Field` uses it for `type="password"`: current, new, repeat, and the current password for an email change) and the "Turn off two-factor" password. `autocomplete` values unchanged. The 2FA step at sign-in has no password field, so no toggle there.
+
+**Bugs fixed**
+- Phones: the login page's theme switch (absolutely positioned at the top right) overlapped the purple logo card. It now sits in a top bar in the page flow (56 px plus the safe-area inset), above the card.
+
+**Checked**
+- Headless Chrome over CDP against `next dev`, at 320, 360, 390 and 768 px in light and dark: theme switch 44 x 44, no overlap with the logo card (14 px clear on phones), no horizontal scroll, eye button 44 x 44 inside the 44 px field; screenshots reviewed. Toggle behaviour at 360 px: a click switches to text with "Hide password" / `aria-pressed="true"`, focus and caret (position 3) stay in the field; Tab reaches the button, Space and Enter toggle it; the form was never submitted; `autocomplete="current-password"` kept throughout.
+- Settings fields not viewed in a browser (the page needs the database, which was not running locally); same component, `lg` sizes as above. Type-check and lint pass; tests: 203 passed.
+
 ## 2026-12-11: MariaDB "Illegal mix of collations" (error 1267): connection collation pinned
 
 **Bugs fixed**

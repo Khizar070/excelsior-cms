@@ -8,6 +8,7 @@ import { useForm, useWatch, type FieldValues, type Path, type UseFormRegister } 
 import { toast } from "sonner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { PasswordInput } from "@/components/password-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -53,7 +54,11 @@ export function Field<T extends FieldValues>({
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <Input id={id} aria-invalid={!!error} aria-describedby={describedBy} className="min-h-11 lg:min-h-9" {...input} {...register(name)} />
+      {input.type === "password" ? (
+        <PasswordInput id={id} aria-invalid={!!error} aria-describedby={describedBy} className="min-h-11 lg:min-h-9" {...withoutType(input)} {...register(name)} />
+      ) : (
+        <Input id={id} aria-invalid={!!error} aria-describedby={describedBy} className="min-h-11 lg:min-h-9" {...input} {...register(name)} />
+      )}
       {hint ? (
         <p id={`${id}-hint`} className="text-xs text-muted-foreground">
           {hint}
@@ -66,6 +71,12 @@ export function Field<T extends FieldValues>({
       ) : null}
     </div>
   );
+}
+
+function withoutType<T extends { type?: unknown }>(props: T): Omit<T, "type"> {
+  const rest = { ...props };
+  delete rest.type;
+  return rest;
 }
 
 export function FormError({ message }: { message: string | null }) {

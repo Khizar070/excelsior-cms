@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { CopyButton } from "@/components/copy-button";
 import { FormDialog } from "@/components/form-dialog";
 import { Button } from "@/components/ui/button";
+import { PasswordInput } from "@/components/password-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -265,9 +266,8 @@ export function TwoFactorPanel({ enabled, enabledLabel, recoveryLeft }: { enable
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="tfa-off-password">Password</Label>
-            <Input
+            <PasswordInput
               id="tfa-off-password"
-              type="password"
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
