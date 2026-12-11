@@ -6,8 +6,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { vehicleFormSchema, type VehicleFormValues } from "@/modules/dispatch/schemas";
-import { saveVehicleAction } from "./actions";
+import { saveVehicleAction as saveVehicleActionServer } from "./actions";
+import { withSession } from "@/lib/auth/with-session";
 import { FieldError } from "./driver-form";
+
+// Session ended: the wrapper loads /login (Server Actions never redirect; see src/lib/auth/unauthorised.ts).
+const saveVehicleAction = withSession(saveVehicleActionServer);
 
 export const EMPTY_VEHICLE: VehicleFormValues = {
   make: "",

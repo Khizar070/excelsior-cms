@@ -6,7 +6,11 @@ import { useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { syncNowAction } from "./actions";
+import { syncNowAction as syncNowActionServer } from "./actions";
+import { withSession } from "@/lib/auth/with-session";
+
+// Session ended: the wrapper loads /login (Server Actions never redirect; see src/lib/auth/unauthorised.ts).
+const syncNowAction = withSession(syncNowActionServer);
 
 export function SyncNowButton({
   className,

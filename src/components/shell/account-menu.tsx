@@ -13,13 +13,13 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { goToLogin } from "@/lib/auth/with-session";
 import { signOutAction } from "./actions";
 
 /** Ends the session, then a full page load to /login (the action itself never redirects). */
 async function signOutAndLeave() {
   await signOutAction();
-  // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full page load after the session cookie changes (no server action redirect: Hostinger blocks loopback)
-  window.location.assign("/login");
+  goToLogin();
 }
 
 export interface AccountInfo {

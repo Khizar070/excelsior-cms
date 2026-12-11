@@ -15,13 +15,21 @@ import { centreOf, useThemeSwitch, type AppTheme, type SwitchOrigin } from "@/co
 import type { AccountResult } from "@/lib/auth/account";
 import { cn } from "@/lib/utils";
 import {
-  changePasswordAction,
-  saveAlertEmailAction,
-  sendTestAlertAction,
-  signOutEverywhereAction,
-  updateProfileAction,
+  changePasswordAction as changePasswordActionServer,
+  saveAlertEmailAction as saveAlertEmailActionServer,
+  sendTestAlertAction as sendTestAlertActionServer,
+  signOutEverywhereAction as signOutEverywhereActionServer,
+  updateProfileAction as updateProfileActionServer,
 } from "./actions";
+import { goToLogin, withSession } from "@/lib/auth/with-session";
 import { passwordFormSchema, profileFormSchema, type PasswordFormValues, type ProfileFormValues } from "./schemas";
+
+// Session ended: the wrapper loads /login (Server Actions never redirect; see src/lib/auth/unauthorised.ts).
+const changePasswordAction = withSession(changePasswordActionServer);
+const saveAlertEmailAction = withSession(saveAlertEmailActionServer);
+const sendTestAlertAction = withSession(sendTestAlertActionServer);
+const signOutEverywhereAction = withSession(signOutEverywhereActionServer);
+const updateProfileAction = withSession(updateProfileActionServer);
 
 const NETWORK_ERROR = "Could not reach the server. Check the connection and try again.";
 
@@ -164,8 +172,7 @@ export function PasswordForm() {
       // On success the server signs every session out; then a full page load to /login.
       const r: AccountResult = await changePasswordAction(values);
       if (r.ok) {
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full page load after the session cookie changes (no server action redirect: Hostinger blocks loopback)
-        window.location.assign("/login");
+        goToLogin();
         return;
       }
       if (r.field) setFieldError(r.field as keyof PasswordFormValues, { message: r.message });
@@ -228,8 +235,7 @@ export function SignOutEverywhereButton() {
       onClick={() =>
         start(async () => {
           await signOutEverywhereAction();
-          // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full page load after the session cookie changes (no server action redirect: Hostinger blocks loopback)
-          window.location.assign("/login");
+          goToLogin();
         })
       }
     >

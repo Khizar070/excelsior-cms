@@ -4,7 +4,8 @@ import { CarFront, Loader2, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { deleteVehicleAction, setVehicleActiveAction } from "@/components/dispatch/actions";
+import { deleteVehicleAction as deleteVehicleActionServer, setVehicleActiveAction as setVehicleActiveActionServer } from "@/components/dispatch/actions";
+import { withSession } from "@/lib/auth/with-session";
 import { FleetRowActions } from "@/components/dispatch/fleet-row-actions";
 import { FleetToolbar } from "@/components/dispatch/fleet-toolbar";
 import { EMPTY_VEHICLE, VehicleForm } from "@/components/dispatch/vehicle-form";
@@ -16,6 +17,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { ActiveFilter, VehicleRow } from "@/modules/dispatch/fleet";
 import type { VehicleFormValues } from "@/modules/dispatch/schemas";
+
+// Session ended: the wrapper loads /login (Server Actions never redirect; see src/lib/auth/unauthorised.ts).
+const deleteVehicleAction = withSession(deleteVehicleActionServer);
+const setVehicleActiveAction = withSession(setVehicleActiveActionServer);
 
 function toForm(v: VehicleRow): VehicleFormValues {
   return {

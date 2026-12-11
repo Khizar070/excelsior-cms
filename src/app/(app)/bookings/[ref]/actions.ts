@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { raiseQuery, reconfirmPickup, type OpResult } from "@/connectors/holidaytaxis/booking-ops";
-import { requireUser } from "@/lib/auth/session";
+import { getActionUser } from "@/lib/auth/session";
+import { UNAUTHORISED, type Unauthorised } from "@/lib/auth/unauthorised";
 import { addLocalNote } from "@/modules/bookings/detail";
 
 const FAILED: OpResult = { ok: false, message: "Something went wrong on the server. Refresh the booking and check its history before trying again." };
@@ -20,8 +21,9 @@ const Reconfirm = z.object({
 });
 
 /** Reconfirm the departure pickup (time and address are sent together). Manual action. */
-export async function reconfirmAction(raw: z.input<typeof Reconfirm>): Promise<OpResult> {
-  const user = await requireUser();
+export async function reconfirmAction(raw: z.input<typeof Reconfirm>): Promise<OpResult | Unauthorised> {
+  const user = await getActionUser();
+  if (!user) return UNAUTHORISED;
   const p = Reconfirm.safeParse(raw);
   if (!p.success) return { ok: false, message: "Invalid request." };
   const { bookingId, ...input } = p.data;
@@ -37,8 +39,9 @@ export async function reconfirmAction(raw: z.input<typeof Reconfirm>): Promise<O
 const Query = z.object({ bookingId: id, type: text(40), note: text(4000) });
 
 /** Raise one query type at HolidayTaxis. Manual action. */
-export async function raiseQueryAction(raw: z.input<typeof Query>): Promise<OpResult> {
-  const user = await requireUser();
+export async function raiseQueryAction(raw: z.input<typeof Query>): Promise<OpResult | Unauthorised> {
+  const user = await getActionUser();
+  if (!user) return UNAUTHORISED;
   const p = Query.safeParse(raw);
   if (!p.success) return { ok: false, message: "Invalid request." };
   try {
@@ -53,8 +56,9 @@ export async function raiseQueryAction(raw: z.input<typeof Query>): Promise<OpRe
 const Note = z.object({ bookingId: id, text: text(4000) });
 
 /** Local note, kept in the portal only. */
-export async function addNoteAction(raw: z.input<typeof Note>): Promise<OpResult> {
-  const user = await requireUser();
+export async function addNoteAction(raw: z.input<typeof Note>): Promise<OpResult | Unauthorised> {
+  const user = await getActionUser();
+  if (!user) return UNAUTHORISED;
   const p = Note.safeParse(raw);
   if (!p.success) return { ok: false, message: "Invalid request." };
   try {

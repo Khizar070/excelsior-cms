@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { signOut } from "@/auth";
 import { runSync } from "@/connectors/holidaytaxis/sync";
-import { requireUser } from "@/lib/auth/session";
+import { getActionUser } from "@/lib/auth/session";
+import { UNAUTHORISED, type Unauthorised } from "@/lib/auth/unauthorised";
 import { checkAlerts } from "@/modules/alerts/alerts";
 
 export interface SyncNowResult {
@@ -13,8 +14,8 @@ export interface SyncNowResult {
 }
 
 /** "Sync now" in the top bar. Runs the same last-action sync as the hourly job. */
-export async function syncNowAction(): Promise<SyncNowResult> {
-  await requireUser();
+export async function syncNowAction(): Promise<SyncNowResult | Unauthorised> {
+  if (!(await getActionUser())) return UNAUTHORISED;
   try {
     const outcome = await runSync();
     revalidatePath("/", "layout");

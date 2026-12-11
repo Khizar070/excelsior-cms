@@ -25,7 +25,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ChangeRow } from "@/connectors/holidaytaxis/changes";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
-import { acceptBookingAction } from "./actions";
+import { acceptBookingAction as acceptBookingActionServer } from "./actions";
+import { withSession } from "@/lib/auth/with-session";
+
+// Session ended: the wrapper loads /login (Server Actions never redirect; see src/lib/auth/unauthorised.ts).
+const acceptBookingAction = withSession(acceptBookingActionServer);
 
 export type PendingTab = "new" | "amended" | "cancelled";
 type PendingStatus = "PCON" | "PAMM" | "PCAN";

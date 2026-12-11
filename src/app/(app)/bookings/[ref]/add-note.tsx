@@ -8,7 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { LOCAL_NOTE_MAX } from "@/modules/bookings/limits";
-import { addNoteAction } from "./actions";
+import { addNoteAction as addNoteActionServer } from "./actions";
+import { withSession } from "@/lib/auth/with-session";
+
+// Session ended: the wrapper loads /login (Server Actions never redirect; see src/lib/auth/unauthorised.ts).
+const addNoteAction = withSession(addNoteActionServer);
 
 export function AddNote({ bookingId }: { bookingId: string }) {
   const router = useRouter();

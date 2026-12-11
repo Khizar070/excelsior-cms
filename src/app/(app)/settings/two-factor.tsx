@@ -10,13 +10,20 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  beginTwoFactorAction,
-  confirmTwoFactorAction,
-  regenerateRecoveryCodesAction,
-  turnOffTwoFactorAction,
+  beginTwoFactorAction as beginTwoFactorActionServer,
+  confirmTwoFactorAction as confirmTwoFactorActionServer,
+  regenerateRecoveryCodesAction as regenerateRecoveryCodesActionServer,
+  turnOffTwoFactorAction as turnOffTwoFactorActionServer,
   type TwoFactorSetup,
 } from "./actions";
+import { withSession } from "@/lib/auth/with-session";
 import { FormError } from "./settings-forms";
+
+// Session ended: the wrapper loads /login (Server Actions never redirect; see src/lib/auth/unauthorised.ts).
+const beginTwoFactorAction = withSession(beginTwoFactorActionServer);
+const confirmTwoFactorAction = withSession(confirmTwoFactorActionServer);
+const regenerateRecoveryCodesAction = withSession(regenerateRecoveryCodesActionServer);
+const turnOffTwoFactorAction = withSession(turnOffTwoFactorActionServer);
 
 // 2FA in Settings (08-screens.md section 10): set up with a QR code and a first code, show the
 // recovery codes once, make new recovery codes, turn off. Sign-in already asks for the code.

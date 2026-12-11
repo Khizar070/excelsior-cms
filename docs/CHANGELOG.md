@@ -2,6 +2,24 @@
 
 Every change, fix and decision, newest first. One entry per task or fix, with the date, what was added or changed, bugs found and fixed, and decisions with the reason. Details and test evidence are in `PROGRESS.md`; this file is the short record.
 
+## 2026-12-11: Server Actions return "unauthorised" instead of redirecting when the session has ended
+
+**Bugs fixed**
+- On Hostinger, using any Server Action after the session had ended (8 hours idle, password changed, "Sign out on every device", account disabled) showed "This page couldn't load": `requireUser()` called `redirect("/login")` inside the action, and Next.js fetches a redirect target from its own host, which the sandbox blocks. All 21 Server Actions (accept, reconfirm, query, local note, assign driver, driver and vehicle save/toggle/delete, Sync now, and the 9 settings actions) now start with `getActionUser()` and return `UNAUTHORISED` (`{ ok: false, unauthorised: true, message }`) when it is null. Each client caller wraps its action with `withSession()`, which does a full page load to `/login`. The returned promise never settles, so a bulk accept stops at the first unauthorised result and sends nothing more.
+- A revoked session still carries a valid JWT, so the proxy would have sent `/login` straight back to `/`. `getActionUser()` therefore also clears the session cookie (`signOut({ redirect: false })`) when it returns null.
+
+**Not changed**
+- The HolidayTaxis connector (`src/connectors/`), request bodies and call order: `git diff` shows no lines changed there. The session check is still the first awaited call in every action, before any HolidayTaxis call; only the failure path changed (return instead of redirect). Connector result types are untouched: the actions return `Result | Unauthorised`.
+- `requireUser()` still redirects, and is now used by pages only (a page redirect makes no server-side request).
+
+**Checked**
+- New tests: `src/app/(app)/actions-session.test.ts` (each of the 21 actions with no session returns `UNAUTHORISED` and calls no connector, database or mail function; with a session, accept, reconfirm, query and assign check the session before the connector and pass the same arguments as before), `src/lib/auth/with-session.test.ts`, `src/lib/auth/session.test.ts` (no session, revoked, disabled: null, cookie cleared, no redirect).
+- Type-check and lint pass. Tests: 197 passed, including the 74 HolidayTaxis connector tests.
+
+**Decisions**
+- A client wrapper rather than an unauthorised branch in each caller: one place to get right, and the success types callers already use stay the same (the wrapper removes `Unauthorised` from the type).
+- Full page load to `/login` (not `router.push`), as for sign-out: the session is gone and nothing in the client router cache may be reused.
+
 ## 2026-12-11: Sign-in and sign-out without Server Action redirects (Hostinger)
 
 **Bugs fixed**

@@ -9,7 +9,11 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Switch } from "@/components/ui/switch";
 import { formatPhone, toE164 } from "@/modules/dispatch/phone";
 import { CONTACT_LABEL, CONTACT_METHODS, driverFormSchema, type ContactMethodValue, type DriverFormValues } from "@/modules/dispatch/schemas";
-import { saveDriverAction } from "./actions";
+import { saveDriverAction as saveDriverActionServer } from "./actions";
+import { withSession } from "@/lib/auth/with-session";
+
+// Session ended: the wrapper loads /login (Server Actions never redirect; see src/lib/auth/unauthorised.ts).
+const saveDriverAction = withSession(saveDriverActionServer);
 
 export const EMPTY_DRIVER: DriverFormValues = {
   name: "",

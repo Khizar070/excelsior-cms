@@ -15,10 +15,14 @@ import type { DriverOption, FleetOptions, VehicleOption } from "@/modules/dispat
 import { formatPhone } from "@/modules/dispatch/phone";
 import { sendState } from "@/modules/dispatch/status";
 import { CONTACT_LABEL, driverFormSchema, vehicleFormSchema, type ContactMethodValue } from "@/modules/dispatch/schemas";
-import { assignDriverAction } from "./actions";
+import { assignDriverAction as assignDriverActionServer } from "./actions";
+import { withSession } from "@/lib/auth/with-session";
 import { DriverForm, EMPTY_DRIVER } from "./driver-form";
 import { DriverPicker, VehiclePicker } from "./pickers";
 import { EMPTY_VEHICLE, VehicleForm } from "./vehicle-form";
+
+// Session ended: the wrapper loads /login (Server Actions never redirect; see src/lib/auth/unauthorised.ts).
+const assignDriverAction = withSession(assignDriverActionServer);
 
 // Assign driver (docs/08-screens.md section 6): per journey, one row per vehicle, preview of exactly
 // what goes to HolidayTaxis, "Save and send" / "Save without sending". Dialog from lg, Drawer below.

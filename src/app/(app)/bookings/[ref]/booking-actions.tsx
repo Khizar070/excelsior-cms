@@ -35,7 +35,12 @@ import {
 import type { AssignModel } from "@/modules/dispatch/assign-model";
 import type { FleetOptions } from "@/modules/dispatch/fleet";
 import { AcceptDialog, type PendingItem } from "../../pending/pending-view";
-import { raiseQueryAction, reconfirmAction } from "./actions";
+import { raiseQueryAction as raiseQueryActionServer, reconfirmAction as reconfirmActionServer } from "./actions";
+import { withSession } from "@/lib/auth/with-session";
+
+// Session ended: the wrapper loads /login (Server Actions never redirect; see src/lib/auth/unauthorised.ts).
+const raiseQueryAction = withSession(raiseQueryActionServer);
+const reconfirmAction = withSession(reconfirmActionServer);
 
 export interface ActionsModel {
   id: string;

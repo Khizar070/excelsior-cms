@@ -4,7 +4,8 @@ import { Loader2, Plus, UsersRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
-import { deleteDriverAction, setDriverActiveAction } from "@/components/dispatch/actions";
+import { deleteDriverAction as deleteDriverActionServer, setDriverActiveAction as setDriverActiveActionServer } from "@/components/dispatch/actions";
+import { withSession } from "@/lib/auth/with-session";
 import { DriverForm, EMPTY_DRIVER } from "@/components/dispatch/driver-form";
 import { FleetRowActions } from "@/components/dispatch/fleet-row-actions";
 import { FleetToolbar } from "@/components/dispatch/fleet-toolbar";
@@ -17,6 +18,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import type { ActiveFilter, DriverRow } from "@/modules/dispatch/fleet";
 import { formatPhone } from "@/modules/dispatch/phone";
 import { CONTACT_LABEL, type ContactMethodValue, type DriverFormValues } from "@/modules/dispatch/schemas";
+
+// Session ended: the wrapper loads /login (Server Actions never redirect; see src/lib/auth/unauthorised.ts).
+const deleteDriverAction = withSession(deleteDriverActionServer);
+const setDriverActiveAction = withSession(setDriverActiveActionServer);
 
 const label = (m: string) => CONTACT_LABEL[m as ContactMethodValue] ?? m;
 

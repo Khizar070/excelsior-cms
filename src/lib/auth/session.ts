@@ -1,6 +1,6 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
-import { auth } from "@/auth";
+import { auth, signOut } from "@/auth";
 import { db } from "@/lib/db";
 
 // Data Access Layer for the signed-in user. The proxy only checks that a session cookie exists;
@@ -26,7 +26,26 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   return { id: user.id, name: user.name, email: user.email, role: user.role, twoFactorEnabled: !!user.totpEnabledAt };
 });
 
-/** The signed-in user, or a redirect to /login. Use in pages and Server Actions. */
+/**
+ * For Server Actions: the signed-in user, or null when the session has ended. Never redirects
+ * (a redirect from an action makes Next.js fetch /login from its own host, which Hostinger blocks).
+ * On null it also clears the session cookie: a revoked session can still carry a valid JWT, and
+ * the proxy would then send /login straight back to /. The action returns UNAUTHORISED
+ * (./unauthorised.ts) and the client loads /login (withSession, ./with-session.ts).
+ */
+export async function getActionUser(): Promise<CurrentUser | null> {
+  const user = await getCurrentUser();
+  if (!user) {
+    try {
+      await signOut({ redirect: false });
+    } catch {
+      // Nothing to clear, or the cookie could not be written: /login still works for an expired one.
+    }
+  }
+  return user;
+}
+
+/** The signed-in user, or a redirect to /login. Use in pages only; Server Actions use getActionUser(). */
 export async function requireUser(): Promise<CurrentUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
