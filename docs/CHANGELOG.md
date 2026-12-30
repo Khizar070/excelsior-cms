@@ -5,7 +5,7 @@ Every change, fix and decision, newest first. One entry per task or fix, with th
 ## 2026-12-31: Removing a driver: DELETE now sends Content-Type (HTTP 415 on staging)
 
 **Bugs fixed**
-- Staging refused `DELETE /bookings/{ref}/vehicles/arr-1` with HTTP 415 `UnsupportedMediaType`. The request already matched the spec: `API_KEY`, `VERSION`, `Accept: application/json`, no body, no `Content-Type` (checked on the wire against a local server). The PUTs that staging accepted do send `Content-Type`, so the client now sends `Content-Type: application/json` on DELETE too, still with no body. This also covers `DELETE /bookings/{ref}/vehicles`, used after an accepted cancellation. PUT and status requests are unchanged.
+- Staging refused `DELETE /bookings/{ref}/vehicles/arr-1` with HTTP 415 `UnsupportedMediaType`. The request already matched the spec: `API_KEY`, `VERSION`, `Accept: application/json`, no body, no `Content-Type` (checked on the wire against a local server). The PUTs that staging accepted do send `Content-Type`, so the client now sends `Content-Type: application/json` on DELETE too, still with no body. This also covers `DELETE /bookings/{ref}/vehicles`, used after an accepted cancellation. PUT and status requests are unchanged. The request rule in `CLAUDE.md` now mentions DELETE.
 
 **Not changed**
 - Retry and order already worked: a failed removal keeps the driver assigned and can be sent again from the booking page, and a new driver is sent only after the removal succeeds. Now covered by tests for a 415 followed by a retry.

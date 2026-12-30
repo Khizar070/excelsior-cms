@@ -25,7 +25,7 @@ Next.js, TypeScript, Tailwind CSS, shadcn/ui, lucide-react, next-themes, Prisma 
 - Never read, print or edit `.env` or `.env.*`. Add new variables to `.env.example` only, with empty values.
 - Never hard-code secrets, API keys, passwords or real customer data. Never log passenger names, phones or addresses; log booking refs only.
 - HolidayTaxis field names, request bodies and status rules come from the OpenAPI spec and `docs/02-holidaytaxis-api.md`. Do not guess fields.
-- Every request to HolidayTaxis sends `API_KEY`, `VERSION: 2026-A` and `Accept: application/json` (plus `Content-Type` on PUT/POST).
+- Every request to HolidayTaxis sends `API_KEY`, `VERSION: 2026-A` and `Accept: application/json` (plus `Content-Type: application/json` on PUT/POST/DELETE; DELETE has no body, and staging answered 415 without the header although the spec does not list it).
 - Travel times from HolidayTaxis are UK local time: store and show them as received, never convert to UTC. System dates (booked, modified, cancelled, lastaction, notes) are UTC; display in Europe/London.
 - Normalise `""` to `null` when ingesting HolidayTaxis data. `bookings` and `notes` come as `booking_0`, `note_0` objects: convert to arrays in the connector.
 - Code outside `src/app/` must not import from `src/app/`. Partner-specific code stays in `src/connectors/<partner>/`.
