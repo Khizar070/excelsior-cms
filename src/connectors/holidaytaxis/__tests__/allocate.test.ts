@@ -254,6 +254,22 @@ describe("assignJourney", () => {
     expect(calls).toEqual([]);
   });
 
+  it("sends all 13 vehicles of a 13-unit booking, then changes them with every DELETE first", async () => {
+    const n = Array.from({ length: 13 }, (_, i) => i + 1);
+    state.drivers = n.flatMap((i) => [`d${i}`, `e${i}`]).map((id) => ({ ...state.drivers[0], id, name: `Driver ${id}` }));
+    const { http, calls } = client(() => json(200, { status: "OK", warnings: [] }));
+    const path = (i: number) => `/bookings/TEST-111111/vehicles/arr-${i}`;
+
+    const first = await assignJourney({ ...base, send: true, rows: n.map((i) => ({ allocationId: null, driverId: `d${i}`, vehicleId: null })) }, http);
+    expect(first.ok).toBe(true);
+    expect(calls).toEqual(n.map((i) => `PUT ${path(i)}`));
+
+    calls.length = 0;
+    const rows = state.allocations.map((a, i) => ({ allocationId: a.id, driverId: `e${i + 1}`, vehicleId: null }));
+    expect((await assignJourney({ ...base, send: true, rows }, http)).ok).toBe(true);
+    expect(calls).toEqual([...n.map((i) => `DELETE ${path(i)}`), ...n.map((i) => `PUT ${path(i + 13)}`)]);
+  }, 30_000);
+
   it("says which vehicles lost their driver when a later DELETE fails", async () => {
     state.allocations = [
       alloc({ id: "a1", vehicleIdentifier: "arr-1" }),

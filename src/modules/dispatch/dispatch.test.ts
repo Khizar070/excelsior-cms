@@ -96,6 +96,7 @@ describe("status helpers", () => {
   it("counts vehicles needed and partial staffing", async () => {
     const { needsDriver, requiredVehicles } = await import("./status");
     expect(requiredVehicles("vehicle", 3)).toBe(3);
+    expect(requiredVehicles("vehicle", 13)).toBe(13);
     expect(requiredVehicles("passenger", 5)).toBe(1);
     expect(needsDriver("vehicle", 3, 1)).toBe(true);
     expect(needsDriver("vehicle", 3, 3)).toBe(false);

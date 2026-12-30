@@ -86,6 +86,8 @@ export async function usedIdentifiers(bookingId: string): Promise<string[]> {
 }
 
 const CLAIM_TTL_MS = 2 * 60 * 1000;
+/** Each vehicle can need a DELETE and a PUT, one after the other, so large bookings hold the claim longer. */
+const CLAIM_TTL_PER_ROW_MS = 20 * 1000;
 
 /**
  * Assign, change or remove drivers on one journey. Runs under a short per-booking claim (a lock row
@@ -100,7 +102,7 @@ export async function assignJourney(input: AssignInput, client?: HtxClient): Pro
   if (!journey || journey.bookingId !== input.bookingId) {
     return { ok: false, message: "This journey no longer exists. Refresh the page.", outcomes: [] };
   }
-  const claim = await acquireLock(`assign:${journey.bookingId}`, "assign-driver", CLAIM_TTL_MS);
+  const claim = await acquireLock(`assign:${journey.bookingId}`, "assign-driver", Math.max(CLAIM_TTL_MS, input.rows.length * CLAIM_TTL_PER_ROW_MS));
   if (!claim) {
     return {
       ok: false,

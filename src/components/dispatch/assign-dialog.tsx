@@ -14,6 +14,7 @@ import type { AssignModel } from "@/modules/dispatch/assign-model";
 import type { DriverOption, FleetOptions, VehicleOption } from "@/modules/dispatch/fleet";
 import { formatPhone } from "@/modules/dispatch/phone";
 import { sendState } from "@/modules/dispatch/status";
+import { paxPerUnit, vehicleMisfit } from "@/modules/dispatch/vehicle-fit";
 import { CONTACT_LABEL, driverFormSchema, vehicleFormSchema, type ContactMethodValue } from "@/modules/dispatch/schemas";
 import { assignDriverAction as assignDriverActionServer } from "./actions";
 import { withSession } from "@/lib/auth/with-session";
@@ -40,6 +41,12 @@ export interface AssignDialogProps {
 
 const CANCELLED = ["PCAN", "ACAN"];
 
+/** The driver's most recent vehicle, if it is still active. */
+function lastVehicle(driverId: string | null, drivers: DriverOption[], vehicles: VehicleOption[]): VehicleOption | null {
+  const id = drivers.find((d) => d.id === driverId)?.lastVehicleId;
+  return (id && vehicles.find((v) => v.id === id)) || null;
+}
+
 function initialRows(model: AssignModel, initialDriverId: string | null | undefined, removeAll: boolean, fleet: FleetOptions): DesiredRow[] {
   const rows: DesiredRow[] = model.current.map((a) => ({
     allocationId: a.id,
@@ -49,8 +56,8 @@ function initialRows(model: AssignModel, initialDriverId: string | null | undefi
   const slots = removeAll ? rows.length : vehicleSlots(model.unitType, model.unitCount, rows.length);
   while (rows.length < slots) rows.push({ allocationId: null, driverId: null, vehicleId: null });
   if (initialDriverId && rows[0] && rows[0].driverId !== initialDriverId) {
-    const last = fleet.drivers.find((d) => d.id === initialDriverId)?.lastVehicleId ?? null;
-    rows[0] = { ...rows[0], driverId: initialDriverId, vehicleId: last && fleet.vehicles.some((v) => v.id === last) ? last : rows[0].vehicleId };
+    const last = lastVehicle(initialDriverId, fleet.drivers, fleet.vehicles);
+    rows[0] = { ...rows[0], driverId: initialDriverId, vehicleId: last && !vehicleMisfit(last, model) ? last.id : rows[0].vehicleId };
   }
   return rows;
 }
@@ -129,12 +136,22 @@ function AssignDialogInner({
   const saveBlocked = !problems.length && !sendPlan.empty && savePlan.problems.length > 0 ? savePlan.problems.join(" ") : null;
 
   const setRow = (i: number, patch: Partial<DesiredRow>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const takenByOther = (i: number, vehicleId: string) => rows.some((r, j) => j !== i && r.vehicleId === vehicleId);
+  // Newly chosen driver whose last vehicle does not suit the booking: left empty, with the reason.
+  const notPrefilled = (i: number): string | null => {
+    const row = rows[i];
+    const cur = model.current.find((a) => a.id === row.allocationId);
+    if (!row.driverId || row.vehicleId || cur?.driverId === row.driverId) return null;
+    const last = lastVehicle(row.driverId, drivers, vehicles);
+    const reason = last && !takenByOther(i, last.id) ? vehicleMisfit(last, model) : null;
+    return last && reason ? `Last vehicle ${last.registration} not filled in: ${reason}. Choose a suitable vehicle.` : null;
+  };
   const chooseDriver = (i: number, driverId: string | null) => {
     if (!driverId) return setRow(i, { driverId: null, vehicleId: null });
     const row = rows[i];
-    const last = drivers.find((d) => d.id === driverId)?.lastVehicleId;
-    const takenByOther = (vid: string) => rows.some((r, j) => j !== i && r.vehicleId === vid);
-    setRow(i, { driverId, vehicleId: row.vehicleId ?? (last && vehicles.some((v) => v.id === last) && !takenByOther(last) ? last : null) });
+    const last = lastVehicle(driverId, drivers, vehicles);
+    const usable = last && !takenByOther(i, last.id) && !vehicleMisfit(last, model);
+    setRow(i, { driverId, vehicleId: row.vehicleId ?? (usable ? last.id : null) });
   };
 
   async function submit(send: boolean) {
@@ -244,6 +261,7 @@ function AssignDialogInner({
           <div className="flex flex-col gap-3">
             {rows.map((row, i) => {
               const cur = row.allocationId ? model.current.find((a) => a.id === row.allocationId) : null;
+              const vehicleWarning = notPrefilled(i);
               const changed = cur && (cur.driverId !== row.driverId || cur.vehicleId !== row.vehicleId);
               return (
                 <fieldset key={i} className="flex min-w-0 flex-col gap-2.5 rounded-xl border p-3">
@@ -281,12 +299,20 @@ function AssignDialogInner({
                         value={row.vehicleId}
                         onChange={(id) => setRow(i, { vehicleId: id })}
                         disabled={busy}
-                        pax={rows.length === 1 ? model.pax : undefined}
+                        pax={paxPerUnit(model)}
                       />
                       <Button type="button" variant="link" size="sm" className="h-auto w-fit p-0 text-link" onClick={() => setAdding({ type: "vehicle", row: i })} disabled={busy}>
                         <Plus aria-hidden /> Add new vehicle
                       </Button>
                     </div>
+                  </div>
+                  <div aria-live="polite" className="empty:hidden">
+                    {vehicleWarning ? (
+                      <p className="flex items-start gap-1.5 text-sm font-medium">
+                        <AlertTriangle className="mt-0.5 size-4 shrink-0 text-status-query-foreground" aria-hidden />
+                        <span className="min-w-0 break-words">{vehicleWarning}</span>
+                      </p>
+                    ) : null}
                   </div>
                   {cur && !row.driverId && !row.vehicleId ? (
                     <p className="flex items-center gap-1.5 text-sm font-medium text-destructive">

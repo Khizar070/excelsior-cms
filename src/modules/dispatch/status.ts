@@ -1,8 +1,8 @@
 // Pure helpers shared by the assign window, day sheet and booking detail (client-safe).
 
-/** Vehicles a journey needs: unitcount for vehicle bookings (capped at 10), otherwise one. */
+/** Vehicles a journey needs: unitcount for vehicle bookings (no upper limit), otherwise one. */
 export function requiredVehicles(unitType: string | null, unitCount: number | null): number {
-  return unitType === "vehicle" && unitCount && unitCount > 1 ? Math.min(unitCount, 10) : 1;
+  return unitType === "vehicle" && unitCount && unitCount > 1 ? unitCount : 1;
 }
 
 /** True while fewer drivers are assigned than the journey needs vehicles. */

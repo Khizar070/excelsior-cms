@@ -27,8 +27,7 @@ const Assign = z.object({
   send: z.boolean(),
   rows: z
     .array(z.object({ allocationId: id.nullable(), driverId: id.nullable(), vehicleId: id.nullable() }))
-    .min(1)
-    .max(10),
+    .min(1), // no maximum: one row per vehicle unit, however many the booking has
 });
 
 /** Assign, change or remove drivers on one journey. "send" decides whether HolidayTaxis is told. Manual action. */

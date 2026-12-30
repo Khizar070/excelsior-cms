@@ -88,12 +88,13 @@ Sections (cards, single column on mobile, two columns from `lg`; on desktop the 
 Opened from Booking detail or Day sheet, per journey.
 
 - Searchable driver picker (name, phone) and vehicle picker (make, model, plate, seats). "Add new driver" and "Add new vehicle" links open the forms inline.
-- For multi-vehicle bookings (`unitcount > 1`), one row per vehicle.
+- For multi-vehicle bookings (`unittype` vehicle, `unitcount > 1`), one row per vehicle with no upper limit: 13 units give 13 rows, `arr-1` to `arr-13` (or `dep-1` to `dep-13`).
 - Preview of exactly what will be sent to HolidayTaxis: driver name, phone, preferred contact, contact methods, vehicle make, model, colour, plate, description.
 - Buttons: "Save and send to HolidayTaxis", "Save without sending" (for drafts), "Cancel".
 - Changing an assigned driver shows that the old allocation will be removed first.
 - Result shown as a toast; failures stay in the dialog with the reason.
-- Built (task 06): a header "Assign driver" button (journey menu for return transfers), a "Change" / "Assign driver" button on each journey card and "Remove driver" in the More menu. The window lists every call in order (DELETE before PUT) with the driver and vehicle fields and the raw body. "Save without sending" is disabled when the change touches a driver HolidayTaxis already has. Choosing a driver pre-selects the vehicle they used last.
+- Built (task 06): a header "Assign driver" button (journey menu for return transfers), a "Change" / "Assign driver" button on each journey card and "Remove driver" in the More menu. The window lists every call in order (DELETE before PUT) with the driver and vehicle fields and the raw body. "Save without sending" is disabled when the change touches a driver HolidayTaxis already has. Choosing a driver pre-selects the vehicle they used last, if it suits the booking.
+- A last vehicle that does not suit the booking is not pre-filled; the row shows a warning with the plate and the reason, until a vehicle is chosen (`src/modules/dispatch/vehicle-fit.ts`). It does not suit when it has fewer seats than the passengers per vehicle (all passengers divided by `unitcount`, rounded up; all passengers when `unittype` is passenger), or when its type (car, minibus, coach) differs from the type in the booked vehicle name. Fleet vehicles have no type field: the type comes from the words in description, make and model, otherwise from the seats (up to 4 car, 8 to 16 minibus, 17 or more coach; 5 to 7 counts as either car or minibus). Standard / Executive is not compared, and unknown seats or types do not block. Staff can still pick any vehicle by hand; the picker marks those with too few seats.
 
 ## 7. Day sheet `/day`
 

@@ -144,7 +144,7 @@ export function VehiclePicker(props: {
   value: string | null;
   onChange: (id: string | null) => void;
   disabled?: boolean;
-  /** Passengers on the booking, to flag vehicles with too few seats */
+  /** Passengers this vehicle must carry, to flag vehicles with too few seats */
   pax?: number;
 }) {
   return (

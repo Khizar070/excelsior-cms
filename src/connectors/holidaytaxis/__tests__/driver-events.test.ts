@@ -74,6 +74,7 @@ describe("vehicle identifiers", () => {
 
   it("gives one row per vehicle for multi-vehicle bookings", () => {
     expect(vehicleSlots("vehicle", 3, 0)).toBe(3);
+    expect(vehicleSlots("vehicle", 13, 0)).toBe(13);
     expect(vehicleSlots("passenger", 4, 0)).toBe(1);
     expect(vehicleSlots("vehicle", 1, 2)).toBe(2);
     expect(vehicleSlots(null, null, 0)).toBe(1);
@@ -130,6 +131,16 @@ describe("assignment plan", () => {
       ], true).problems,
     ).toContain("The same driver is chosen twice.");
     expect(plan([sent], [{ allocationId: null, driverId: "d1", vehicleId: null }], true).problems[0]).toMatch(/changed since/);
+  });
+
+  it.each([
+    ["arrival", "arr"],
+    ["departure", "dep"],
+  ] as const)("numbers 13 vehicles on the %s as %s-1 to %s-13", (kind, prefix) => {
+    const rows = Array.from({ length: 13 }, (_, i) => ({ allocationId: null, driverId: `d${i}`, vehicleId: `v${i}` }));
+    const p = planAssignment({ kind, current: [], rows, usedIdentifiers: [], send: true });
+    expect(p.problems).toEqual([]);
+    expect(p.steps.map((s) => `${s.op} ${s.vehicleIdentifier}`)).toEqual(rows.map((_, i) => `put ${prefix}-${i + 1}`));
   });
 
   it("puts every DELETE before any PUT in multi-vehicle changes", () => {

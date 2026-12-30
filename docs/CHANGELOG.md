@@ -2,6 +2,26 @@
 
 Every change, fix and decision, newest first. One entry per task or fix, with the date, what was added or changed, bugs found and fixed, and decisions with the reason. Details and test evidence are in `PROGRESS.md`; this file is the short record.
 
+## 2026-12-31: Assign driver: no 10-vehicle limit, unsuitable last vehicle not pre-filled
+
+**Bugs fixed**
+- A booking with 13 vehicle units showed only 10 rows in the Assign driver window. The limit was in two places, both removed: `requiredVehicles` (rows, and the "needs a driver" count on the day sheet) and the validation of the save action, which would have refused more than 10 rows.
+- Choosing a driver pre-filled their last vehicle even when it did not suit the booking (a car on a minibus booking). It is now left empty, with a warning that gives the plate and the reason, when it has too few seats for the passengers per vehicle or is another type (`src/modules/dispatch/vehicle-fit.ts`). This also applies to the day sheet's inline picker.
+
+**Changed**
+- The vehicle picker marks "too few" seats on multi-vehicle bookings too, using passengers per vehicle.
+- The claim that stops two saves on one booking lasts 20 seconds per row when that is more than 2 minutes: changing 13 vehicles is 26 calls in a row.
+
+**Not changed**
+- The PUT and DELETE requests, their order and the identifiers.
+
+**Checked**
+- New tests: 13 rows, `arr-1` to `arr-13` and `dep-1` to `dep-13`, sending 13 vehicles and then changing them all (13 DELETEs, then 13 PUTs), and the vehicle fit rules. Type-check and lint pass; tests: 214 passed.
+- The window with a 13-unit minibus booking and made-up data in headless Chrome, at 360 and 1440 px in both themes. Not yet checked on staging.
+
+**Decisions**
+- Fleet vehicles have no type field, so the type is read from description, make and model, otherwise from the seats, rather than adding a column that staff would have to fill in for every vehicle. 5 to 7 seats without a named type counts as either car or minibus.
+
 ## 2026-12-31: Removing a driver: DELETE now sends Content-Type (HTTP 415 on staging)
 
 **Bugs fixed**
