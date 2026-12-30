@@ -163,6 +163,30 @@ describe("assignJourney", () => {
     expect(state.released).toBe(1);
   });
 
+  it.each([
+    ["removal", null, []],
+    ["driver change", "d2", ["PUT /bookings/TEST-111111/vehicles/arr-2"]],
+  ])("a %s refused with 415 can be retried", async (_name, driverId, puts) => {
+    state.allocations = [alloc({ id: "a1", vehicleIdentifier: "arr-1" })];
+    let refuse = true;
+    const { http, calls } = client(() =>
+      refuse ? json(415, { errors: { UnsupportedMediaType: "Unsupported" }, warnings: [] }) : json(200, { status: "OK", warnings: [] }),
+    );
+    const input = { ...base, send: true, rows: [{ allocationId: "a1", driverId, vehicleId: driverId ? "v1" : null }] };
+    const del = "DELETE /bookings/TEST-111111/vehicles/arr-1";
+
+    expect((await assignJourney(input, http)).ok).toBe(false);
+    expect(calls).toEqual([del]);
+    expect(active("a1")).toMatchObject({ driverId: "d1", httpStatus: 200 });
+    expect(state.events[0].result).toMatchObject({ httpStatus: 415, category: "UnsupportedMediaType" });
+
+    refuse = false;
+    expect((await assignJourney(input, http)).ok).toBe(true);
+    expect(calls).toEqual([del, del, ...puts]);
+    expect(active("a1")).toBeUndefined();
+    expect(state.released).toBe(2);
+  });
+
   it("an unknown identifier on DELETE counts as removed and the PUT follows", async () => {
     state.allocations = [alloc({ id: "a1", vehicleIdentifier: "arr-1" })];
     const { http, calls } = client((req) =>

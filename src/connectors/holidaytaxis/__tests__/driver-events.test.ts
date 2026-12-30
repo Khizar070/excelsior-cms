@@ -162,6 +162,23 @@ describe("driver event calls", () => {
     expect(await calls[0].json()).toEqual(body);
   });
 
+  it("DELETE sends the required headers and Content-Type, with no body", async () => {
+    const { http, calls } = client(() => json(200, { status: "OK", warnings: [] }));
+    const r = await deleteDriverEvent("TEST-111111", "arr-1", http);
+    expect(r).toMatchObject({ ok: true, httpStatus: 200 });
+    expect(calls).toHaveLength(1);
+    expect(calls[0].method).toBe("DELETE");
+    expect(calls[0].url).toBe("http://htx.test/bookings/TEST-111111/vehicles/arr-1");
+    // Exact set: staging answers 415 when Content-Type is missing.
+    expect(Object.fromEntries(calls[0].headers)).toEqual({
+      accept: "application/json",
+      api_key: "k",
+      "content-type": "application/json",
+      version: "2026-A",
+    });
+    expect(calls[0].body).toBeNull();
+  });
+
   it("DELETEs one identifier and is never retried", async () => {
     const { http, calls } = client(() => new Response("busy", { status: 503 }));
     const r = await deleteDriverEvent("TEST-111111", "dep-1", http);

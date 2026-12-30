@@ -12,7 +12,7 @@ Sources: developer.holidaytaxis.com (overview rev 3.0 Oct 2026, change log, flow
 | Auth header | `API_KEY: htscon_...` (issued by HolidayTaxis, fixed lifetime, reissued periodically) |
 | Version header | `VERSION: 2026-A`, mandatory on every request |
 | Accept header | `application/json` on every request (anything else, e.g. `*/*`, returns an `unsupported` error) |
-| Content-Type | `application/json` on PUT and POST |
+| Content-Type | `application/json` on PUT and POST, and on DELETE although the spec does not list it there (staging answered 415 `UnsupportedMediaType` without it). DELETE has no body |
 | Rate limit | 400 GET requests per minute per supplier, HTTP 429 above that |
 | IP restriction | Likely. The 401 message says "invalid API Key or you are out of IP range". Confirm with HolidayTaxis and register a fixed outbound IP |
 

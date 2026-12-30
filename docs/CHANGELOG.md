@@ -2,6 +2,21 @@
 
 Every change, fix and decision, newest first. One entry per task or fix, with the date, what was added or changed, bugs found and fixed, and decisions with the reason. Details and test evidence are in `PROGRESS.md`; this file is the short record.
 
+## 2026-12-31: Removing a driver: DELETE now sends Content-Type (HTTP 415 on staging)
+
+**Bugs fixed**
+- Staging refused `DELETE /bookings/{ref}/vehicles/arr-1` with HTTP 415 `UnsupportedMediaType`. The request already matched the spec: `API_KEY`, `VERSION`, `Accept: application/json`, no body, no `Content-Type` (checked on the wire against a local server). The PUTs that staging accepted do send `Content-Type`, so the client now sends `Content-Type: application/json` on DELETE too, still with no body. This also covers `DELETE /bookings/{ref}/vehicles`, used after an accepted cancellation. PUT and status requests are unchanged.
+
+**Not changed**
+- Retry and order already worked: a failed removal keeps the driver assigned and can be sent again from the booking page, and a new driver is sent only after the removal succeeds. Now covered by tests for a 415 followed by a retry.
+
+**Checked**
+- New tests: the exact DELETE headers and empty body, and the retry after a 415 for a removal and for a driver change. Type-check and lint pass; tests: 206 passed.
+- Not yet confirmed on staging: the cause is inferred from the 415. Retry the removal there after deploying.
+
+**Decisions**
+- Send a header the spec does not list for DELETE, because staging rejects the request as documented. No body, because the spec defines none. Worth reporting to HolidayTaxis.
+
 ## 2026-12-11: Login: password show/hide toggle, theme switch no longer overlaps the logo on phones
 
 **Added**

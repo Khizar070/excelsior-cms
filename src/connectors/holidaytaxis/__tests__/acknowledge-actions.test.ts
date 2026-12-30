@@ -62,6 +62,8 @@ describe("status acknowledgement", () => {
     expect(r.ok).toBe(true);
     expect(calls[0].method).toBe("DELETE");
     expect(new URL(calls[0].url).pathname).toBe("/bookings/DEMO-100003/vehicles");
+    expect(calls[0].headers.get("Content-Type")).toBe("application/json");
+    expect(calls[0].body).toBeNull();
   });
 });
 
